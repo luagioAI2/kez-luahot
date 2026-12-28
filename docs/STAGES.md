@@ -32,3 +32,17 @@ UI ä¸ 1.0.3 ä¸€è‡´ã€‚Play Protect éœ€åœ¨æœ‰ GMS çš„è®¾å¤‡ä¸Šå¦æµ‹ã€‚
 - é˜¶æ®µ 2ï¼šS æ¨¡å¼ packer æ‰“åŒ…ï¼ˆlegacy=0 + Dpt + éšæœºåŒ–ï¼‰å¹¶å¤æµ‹ã€‚
 - é˜¶æ®µ 3ï¼šKEZ Console WebRTC é¡µç­¾è”è°ƒï¼ˆæˆ¿é—´ `kez-webrtc-core`ï¼Œ`ws://15.168.186.36:8080/webrtc-signal`ï¼‰ã€‚
 - é˜¶æ®µ 4ï¼šæ›¿æ¢ feiying APKã€‚
+
+## ½×¶Î 2 ¡¤ packer S Ä£Ê½´ò°ü£¨½øĞĞÖĞ£©
+
+- ÉÏ´« `dist/LuaHot-1.1.0-base.apk` µ½ packer ×÷ÎªÔ´°ü£¨token `t1798496282161747500`£©£¬
+  S Ä£Ê½ + legacy=0 + user_allprims=1£¨Dpt£©+ crptmin=0 ¹¹½¨³É¹¦£¨51.3 MB£©¡£
+- ²úÎï£º`dist/LuaHot-S-1.1.0-base.apk`£¨Ò³ÃæÖØĞÂ¶ÔÆë + ÖØĞÂÇ©Ãû£¬sha256 ¼ûÏÂ£©¡£
+- ½á¹û£º°²×°³É¹¦£¬µ«Æô¶¯±ÀÀ£ `Resources$NotFoundException: String resource ID #0x7f0f001b`£¬
+  ÈÔÓÉ `androidx.startup.InitializationProvider` ´¥·¢¡£Ô­Òò£ºS worker »áÍù×¢ÈëºóµÄ
+  Manifest ÖØĞÂ¼Ó»Ø¸Ã provider£¨`aapt2 dump xmltree` ¿É¼û£¬source zip Àï manifest Ã»ÓĞ£©£¬
+  ²¢ÇÒ S ºÏ²¢ºóµÄ `resources.arsc` ÖĞÀàĞÍÃûÒÑ´íÂÒ£¨`aapt2 dump resources` °Ñ
+  `Theme.LuaHot` µÈ style ÏÔÊ¾Îª `plurals`£¬apktool ½âÂë±¨ `ArrayIndexOutOfBounds`£©¡£
+  ½öÒÆ³ı base Manifest ÀïµÄ provider ²»¹»£¬ĞèĞŞ S ×¢ÈëµÄ×ÊÔ´ºÏ²¢/Manifest ×¢Èë¡£
+- Í¬Ô´ P Ä£Ê½£¨¹Ø Dpt£©¹¹½¨³É¹¦¡¢ÄÜ°²×°£¬Æô¶¯ÏÈµ¯ `Lua ÈÈ¸ü °æÈ¨ËùÓĞ ?` ºóÍË³öµ½×ÀÃæ£»
+  ¿ª Dpt Ê± worker ±¨ `Unable to access jarfile ...\tools\dpt.jar`£¨Êı¾İÄ¿Â¼ÀïÖ»ÓĞ dpt.zip£©¡£
