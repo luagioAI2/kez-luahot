@@ -10,8 +10,8 @@ android {
         applicationId 'com.naot.luahot'
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName '1.0.3'
+        versionCode 5
+        versionName '1.1.0-base'
     }
 
     signingConfigs {
@@ -55,3 +55,4 @@ dependencies {
     implementation 'org.java-websocket:Java-WebSocket:1.6.1'
     implementation 'org.slf4j:slf4j-nop:2.0.16'
 }
+

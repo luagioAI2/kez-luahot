@@ -173,6 +173,19 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         refreshAccessibilityStatus();
         refreshControls();
 
+        // DEX plugin load is deliberately delayed until the first screen has
+        // settled (90s), so class loading is not visible at process start.
+        main.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                PluginManager.get(getApplicationContext()).ensureLoaded();
+                final String version = PluginManager.get(getApplicationContext()).currentVersion();
+                log(version.isEmpty()
+                        ? "DEX 插件：未加载（" + PluginManager.get(getApplicationContext()).lastError() + "）"
+                        : "DEX 插件：已加载 v" + version);
+            }
+        }, 90000L);
+
         if (prefs.getBoolean(KEY_AUTO, false)
                 && !TextUtils.isEmpty(etUrl.getText().toString().trim())) {
             main.postDelayed(new Runnable() {

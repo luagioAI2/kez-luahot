@@ -175,6 +175,7 @@ public class LuaEngine {
         g.set("hot", hot);
 
         g.set("device", deviceApi());
+        g.set("plugins", pluginsApi());
         g.set("accessibility", accessibilityApi());
         g.set("requestAccessibility", g.get("accessibility").get("request"));
         g.set("webrtc", webrtcApi());
@@ -272,6 +273,46 @@ public class LuaEngine {
             }
         });
         return http;
+    }
+
+    /**
+     * DEX hot-update bridge. Lua only sees opaque names; all class loading,
+     * verification and rollback live in {@link PluginManager}.
+     */
+    private LuaTable pluginsApi() {
+        LuaTable plugins = new LuaTable();
+        plugins.set("version", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(PluginManager.get(appContext).currentVersion());
+            }
+        });
+        plugins.set("reload", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                boolean ok = PluginManager.get(appContext).reload();
+                LuaTable r = new LuaTable();
+                r.set("ok", LuaValue.valueOf(ok));
+                r.set("version", PluginManager.get(appContext).currentVersion());
+                return r;
+            }
+        });
+        plugins.set("call", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                if (args.narg() < 1) {
+                    throw new LuaError("plugins.call(method[, ...])");
+                }
+                String method = args.arg(1).checkjstring();
+                LuaValue[] rest = new LuaValue[args.narg() - 1];
+                for (int i = 0; i < rest.length; i++) {
+                    rest[i] = args.arg(i + 2);
+                }
+                LuaValue result = PluginManager.get(appContext).invoke(method, rest);
+                return result == null ? LuaValue.NIL : result;
+            }
+        });
+        return plugins;
     }
 
     private LuaTable deviceApi() {
