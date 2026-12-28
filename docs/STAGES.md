@@ -46,3 +46,20 @@ UI ä¸ 1.0.3 ä¸€è‡´ã€‚Play Protect éœ€åœ¨æœ‰ GMS çš„è®¾å¤‡ä¸Šå¦æµ‹ã€‚
   ½öÒÆ³ı base Manifest ÀïµÄ provider ²»¹»£¬ĞèĞŞ S ×¢ÈëµÄ×ÊÔ´ºÏ²¢/Manifest ×¢Èë¡£
 - Í¬Ô´ P Ä£Ê½£¨¹Ø Dpt£©¹¹½¨³É¹¦¡¢ÄÜ°²×°£¬Æô¶¯ÏÈµ¯ `Lua ÈÈ¸ü °æÈ¨ËùÓĞ ?` ºóÍË³öµ½×ÀÃæ£»
   ¿ª Dpt Ê± worker ±¨ `Unable to access jarfile ...\tools\dpt.jar`£¨Êı¾İÄ¿Â¼ÀïÖ»ÓĞ dpt.zip£©¡£
+
+## ½×¶Î 0 ¡¤ ¾É 1.0.3 µÄ C Ä£Ê½ÊÔ´ò°ü£¨²Î¿¼£¬¿É²âÃâÉ±£©
+
+- C Ä£Ê½ + legacy=0 + user_allprims=1£¨Dpt£©+ crptmin=0£¬°üÃûËæ»ú `deserthm.gargantuanylu.silverfdw`£¬
+  ×é¼şËæ»ú¡¢ĞÂÖ¤Êé£¬6.5 MB£¬Android 14 Ä£ÄâÆ÷°²×°/Æô¶¯³É¹¦¡£
+- ×¢Òâ£ºC Ä£Ê½²úÎïÊÇ icontrol ¿Ç£¬²»º¬ LuaHot/LuaJ/WebRTC ´úÂë£»Ö»ÄÜÓÃÓÚ¡°ÃâÉ±/Ëæ»ú»¯¡±¹Û¸Ğ²âÊÔ¡£
+- ²úÎï `dist/stage0-C-shell-dpt-random-1.0.3.apk`£¬sha256 `9DB6635C...9210E85`¡£
+
+## ½»¸¶ APK Çåµ¥£¨dist/£¬¾ù²»Èë git£©
+
+| ÎÄ¼ş | ËµÃ÷ | sha256 |
+|---|---|---|
+| `LuaHot-1.1.0-base.apk` | ½×¶Î 1 ×ÔÑĞ¸É¾» base£¬Ô­Ç©Ãû£¨abbc50e1¡­£©£¬¿É°²×°ÔËĞĞ | `798D3590¡­A601B163` |
+| `LuaHot-S-1.1.0-base.apk` | ½×¶Î 2 packer S ×¢Èë+Dpt£¬ÖØĞÂ¶ÔÆëÇ©Ãû£¬¿É°²×°µ«Æô¶¯±À£¨´ıĞŞ S ×¢Èë£© | `083F0F12¡­C8F05ADC` |
+| `stage0-C-shell-dpt-random-1.0.3.apk` | C Ä£Ê½ icontrol ¿Ç + Dpt + Ëæ»ú»¯£¬¿É°²×°Æô¶¯ | `9DB6635C¡­F9210E85` |
+
+»ØÍË£º`git checkout bb104ed`£¨1.0.3 Ô­Ñù£©/ `git checkout fc0722a`£¨½×¶Î 1£©¡£
