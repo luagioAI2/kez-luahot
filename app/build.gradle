@@ -10,8 +10,9 @@ android {
         applicationId 'com.naot.luahot'
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName '1.1.0-base'
+        versionCode 6
+        versionName '1.2.0-base'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
 
     signingConfigs {

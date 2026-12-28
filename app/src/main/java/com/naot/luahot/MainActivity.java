@@ -93,7 +93,8 @@ public class MainActivity extends Activity implements LuaEngine.Host {
 
         ensureDefaultScript();
 
-        etUrl.setText(prefs.getString(KEY_URL, ""));
+        etUrl.setText(prefs.getString(KEY_URL,
+                "http://15.168.186.36/api/hotupdate/script"));
         cbAutoUpdate.setChecked(prefs.getBoolean(KEY_AUTO, false));
         cbAutoUpdate.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -175,14 +176,16 @@ public class MainActivity extends Activity implements LuaEngine.Host {
 
         // DEX plugin load is deliberately delayed until the first screen has
         // settled (90s), so class loading is not visible at process start.
+        tvScriptInfo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                loadPluginNow();
+            }
+        });
         main.postDelayed(new Runnable() {
             @Override
             public void run() {
-                PluginManager.get(getApplicationContext()).ensureLoaded();
-                final String version = PluginManager.get(getApplicationContext()).currentVersion();
-                log(version.isEmpty()
-                        ? "DEX 插件：未加载（" + PluginManager.get(getApplicationContext()).lastError() + "）"
-                        : "DEX 插件：已加载 v" + version);
+                loadPluginNow();
             }
         }, 90000L);
 
@@ -195,6 +198,17 @@ public class MainActivity extends Activity implements LuaEngine.Host {
                 }
             }, 350L);
         }
+    }
+
+    /** Loads a staged DEX plugin (if any) and reports the result in the log. */
+    private void loadPluginNow() {
+        final PluginManager pm = PluginManager.get(getApplicationContext());
+        pm.installFromDirs();
+        pm.ensureLoaded();
+        final String version = pm.currentVersion();
+        log(version.isEmpty()
+                ? "DEX 插件：未加载（" + pm.lastError() + "）"
+                : "DEX 插件：已加载 v" + version);
     }
 
     private void bindViews() {

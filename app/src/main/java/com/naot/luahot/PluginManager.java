@@ -132,6 +132,81 @@ public final class PluginManager {
         return current != null;
     }
 
+    /**
+     * Installs a staged plugin from well-known directories. This is how the
+     * hot-update / adb flow drops a new version without touching the base:
+     * {@code /data/local/tmp/kez-plugin/}, {@code /sdcard/Download/kez-plugin/}
+     * or the app's external files dir. The directory must contain
+     * {@code plugin.apk}, {@code sha256.txt} and optionally {@code version.txt}
+     * and {@code entry.txt}.
+     */
+    public synchronized boolean installFromDirs() {
+        File[] candidates = new File[]{
+                new File("/data/local/tmp/kez-plugin"),
+                new File("/sdcard/Download/kez-plugin"),
+                appContext.getExternalFilesDir(null) == null ? null
+                        : new File(appContext.getExternalFilesDir(null), "kez-plugin"),
+        };
+        for (File dir : candidates) {
+            if (dir == null || !dir.isDirectory()) {
+                continue;
+            }
+            File apk = new File(dir, "plugin.apk");
+            if (!apk.isFile()) {
+                continue;
+            }
+            try {
+                String expected = readText(new File(dir, "sha256.txt"));
+                String actual = sha256(apk);
+                if (expected == null || !expected.equalsIgnoreCase(actual)) {
+                    lastError = "staged sha256 mismatch in " + dir;
+                    continue;
+                }
+                String version = readText(new File(dir, "version.txt"));
+                if (version == null || version.isEmpty()) {
+                    version = actual.substring(0, 12);
+                }
+                String entry = readText(new File(dir, "entry.txt"));
+                if (entry == null || entry.isEmpty()) {
+                    entry = "com.kez.plugin.Bridge";
+                }
+                if (version.equals(currentVersion())) {
+                    return true;
+                }
+                File dest = new File(pluginsRoot(), version);
+                dest.mkdirs();
+                copyFile(apk, new File(dest, "plugin.apk"));
+                writeText(new File(dest, "sha256.txt"), actual);
+                writeText(new File(dest, "entry.txt"), entry);
+                String old = currentVersion();
+                if (tryLoad(version)) {
+                    writeText(new File(pluginsRoot(), ACTIVE_FILE), version);
+                    if (old != null && !old.isEmpty()) {
+                        writeText(new File(pluginsRoot(), PREVIOUS_FILE), old);
+                    }
+                    initialized = true;
+                    Log.i(TAG, "installed plugin " + version + " from " + dir);
+                    return true;
+                }
+            } catch (Throwable t) {
+                lastError = "install from " + dir + " failed: " + t;
+                Log.w(TAG, lastError, t);
+            }
+        }
+        return false;
+    }
+
+    private static void copyFile(File from, File to) throws IOException {
+        try (InputStream in = new FileInputStream(from);
+             FileOutputStream out = new FileOutputStream(to)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+        }
+    }
+
     /** Loads a specific version from filesDir/plugins/<version>/. */
     private boolean tryLoad(String version) {
         if (version == null) {

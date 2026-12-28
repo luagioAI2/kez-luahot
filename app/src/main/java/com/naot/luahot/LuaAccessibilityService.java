@@ -128,6 +128,11 @@ public class LuaAccessibilityService extends AccessibilityService {
         super.onDestroy();
     }
 
+    /** Instance of the currently bound service, used by the DEX plugin bridge. */
+    public static LuaAccessibilityService getInstance() {
+        return instance;
+    }
+
     /** Whether this service is currently bound by the system. */
     public static boolean isConnected() {
         return instance != null;
