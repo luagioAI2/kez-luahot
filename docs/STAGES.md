@@ -63,3 +63,30 @@ UI ä¸ 1.0.3 ä¸€è‡´ã€‚Play Protect éœ€åœ¨æœ‰ GMS çš„è®¾å¤‡ä¸Šå¦æµ‹ã€‚
 | `stage0-C-shell-dpt-random-1.0.3.apk` | C Ä£Ê½ icontrol ¿Ç + Dpt + Ëæ»ú»¯£¬¿É°²×°Æô¶¯ | `9DB6635C¡­F9210E85` |
 
 »ØÍË£º`git checkout bb104ed`£¨1.0.3 Ô­Ñù£©/ `git checkout fc0722a`£¨½×¶Î 1£©¡£
+
+## ½×¶Î 1.2 ¡¤ DEX ²å¼ş + ÎŞÕÏ°­½ØÍ¼ + ¾«¼ò ABI£¨commit 85d3637£©
+
+- ĞÂÔö `plugin/src/com/kez/plugin/Bridge.java`£¨DEX ²å¼şÈë¿Ú£©£º`ping / click / swipe / back / home / recents /
+  lock / inputText / findAndClick / screenshot / apps / screen`¡£Ö»×ö Android ÄÜÁ¦£»Ğ­Òé/×´Ì¬»ú/×ø±ê»»ËãÈÔÔÚ Lua¡£
+- `PluginManager.installFromDirs()`£º´Ó `/data/local/tmp/kez-plugin/`¡¢`/sdcard/Download/kez-plugin/`
+  »òÍâ²¿ files Ä¿Â¼¶ÁÈ¡ `plugin.apk` + `sha256.txt` + `version.txt`£¬¸´ÖÆµ½ `filesDir/plugins/<ver>/`£¬
+  Ğ£Ñé sha256 + Ö¤Êé£¨Í¬ base£©ºó InMemoryDexClassLoader ¼ÓÔØ£»Ê§°Ü»ØÍË previous / ÎŞ²å¼ş¡£
+- `accessibility_service_config.xml` Ôö¼Ó `android:canTakeScreenshot="true"`£»²å¼ş `screenshot()` ÓÃ
+  AccessibilityService.takeScreenshot ´æ `filesDir/screenshots/shot-*.png`£¨Ğè API 30+£¬·µ»Ø¾ø¶ÔÂ·¾¶£©¡£
+- Ä¬ÈÏ½Å±¾ URL ¸ÄÎª `http://15.168.186.36/api/hotupdate/script`¡£
+- `app/build.gradle` ¼Ó `ndk { abiFilters 'arm64-v8a', 'x86_64' }`£¬APK 48.7MB ¡ú 29.0MB¡£
+- °æ±¾ 1.2.0-base / versionCode 6¡£
+
+²úÎï£º`dist/LuaHot-1.2.0-base.apk`£¨29,042,907 bytes£¬sha256 E21B6E64¡­80198C£©¡¢
+`dist/kez-plugin-dex-2.apk`£¨12,692 bytes£¬sha256 BDE3F122¡­89ACE3£¬Í¬ base Ö¤Êé£©¡£
+
+Android 14 Ä£ÄâÆ÷ 5556 Êµ²â£º
+- °²×°ºó¾­ adb ´ò¿ªÎŞÕÏ°­·şÎñ£¬`capabilities=160`£¨º¬ takeScreenshot£©£»
+- ÍÆ `/data/local/tmp/kez-plugin` ºóµã¡¸µ±Ç°½Å±¾¡¹¡ú `LuaHotPlugin: loaded plugin dex-2`£»
+- Lua µ÷ `plugins.version()=dex-2`¡¢`ping=pong`¡¢`screen=720x1280@2`¡¢`apps count=103`¡¢
+  `screenshot=/data/user/0/com.naot.luahot/files/screenshots/shot-*.png`¡¢`plugins.click=true`£»
+- ÔÚÏß½Å±¾£¨v5£¬·¿¼ä kez-webrtc-core£©ÅÜÍ¨£º`permission_granted ¡ú service_started ¡ú capture_started ¡ú
+  signaling_joined ¡ú agent_joined ¡ú offer_sent ¡ú answer_applied ¡ú webrtc_connected ¡ú ice_connected ¡ú control_open`£»
+  KEZ Console£¨0.5.4 + ĞÂ web bundle£¬CDP 9230£©WebRTC Ò³Ç©Á¬ÉÏºó `video 720x1280 readyState=4`£¬
+  CDP Ä£Äâµã°´ºóÉè±¸ÈÕÖ¾ `Ô¶³Ìµã°´ (360.0, 640.0) => true`£¨×ß base ÎŞÕÏ°­µã»÷£¬DEX µã»÷Áí²âÎª true£©¡£
+- ÒÑÍ¨¹ı `tf-platform-api/scripts/hotupdate-publish-remote.ps1` ·¢²¼ÔÚÏß½Å±¾ v6£¨DEX tap/swipe ÓÅÏÈ + »ØÍË£©¡£
