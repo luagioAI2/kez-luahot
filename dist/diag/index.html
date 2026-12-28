@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lua 热更 · 受限设置对照测试</title>
+<style>
+  :root {
+    --green: #02b075;
+    --dark: #111822;
+    --gray: #5b6770;
+    --light: #e1e7ec;
+    --bg: #f5f7f9;
+    --warn-bg: #fff7e6;
+    --warn-border: #f5c56b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--dark);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 0 16px 48px; }
+  header { background: #fff; border-top: 8px solid var(--green); border-bottom: 1px solid var(--light); }
+  .header-in { max-width: 780px; margin: 0 auto; padding: 26px 16px 22px; }
+  h1 { font-size: 25px; line-height: 1.3; margin: 0 0 8px; letter-spacing: .2px; }
+  .sub { color: var(--gray); margin: 0; font-size: 14px; }
+  h2 { font-size: 19px; margin: 30px 0 12px; }
+  h3 { font-size: 16px; margin: 0 0 6px; }
+  p { margin: 8px 0; }
+  a { color: #007a54; }
+  .warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-left: 5px solid #e9a23b;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 18px 0;
+  }
+  .warn strong { color: #8a4a00; }
+  .steps {
+    background: #fff;
+    border: 1px solid var(--light);
+    border-radius: 12px;
+    padding: 14px 18px 10px;
+  }
+  .steps li { margin: 8px 0; }
+  .pkg {
+    background: #fff;
+    border: 1px solid var(--light);
+    border-radius: 12px;
+    padding: 15px 16px;
+    margin: 12px 0;
+  }
+  .pkg-top { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+  .tag { font-size: 12px; color: var(--gray); white-space: nowrap; }
+  .meta { font-size: 12px; color: var(--gray); margin: 6px 0 10px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
+  .note { font-size: 13px; color: var(--gray); }
+  .btn {
+    display: inline-block;
+    background: var(--green);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .btn.secondary { background: #eef4f1; color: #00704e; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .qrbox {
+    background: #fff;
+    border: 1px solid var(--light);
+    border-radius: 12px;
+    padding: 16px;
+    margin-top: 16px;
+    text-align: center;
+  }
+  .qrbox img { width: 210px; height: 280px; max-width: 100%; height: auto; }
+  code, pre {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    background: #eef2f5;
+    border-radius: 6px;
+  }
+  code { padding: 2px 5px; font-size: 12.5px; word-break: break-all; }
+  pre { padding: 12px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; }
+  details { background: #fff; border: 1px solid var(--light); border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  .hash { font-size: 11.5px; color: var(--gray); word-break: break-all; margin: 4px 0; }
+  .footer { font-size: 12px; color: var(--gray); margin-top: 28px; }
+  .good { color: #007a54; }
+  @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-in">
+    <h1>Lua 热更 · 受限设置对照测试</h1>
+    <p class="sub">用 1.0.2、1.0.3 和 3 个诊断包，确认“全新安装 1.0.3 无障碍受控”到底来自 APK 的哪一部分。</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="steps">
+    <h2 style="margin-top:4px">怎么测（很重要）</h2>
+    <ol>
+      <li><strong>每次测试前都先卸载</strong>：设置 → 应用 → Lua 热更 → 卸载，并确认 设置 → 无障碍 → 已安装的服务 里已经没有它。建议重启一次手机。</li>
+      <li>用你平时<strong>同一种入口</strong>安装一个 APK（文件管理器 / 浏览器 / KEZ）。不要用“先装旧版再更新”的方式；这样测的是“更新继承状态”，不是全新安装。</li>
+      <li>按平时方式去开无障碍，观察 Lua 热更 的服务是可选，还是仍显示灰色的“由受限设置控制 / 受控”。<strong>测试时不要点“允许受限设置”</strong>，否则状态被改变，结果就不算全新侧载。</li>
+      <li>记下“版本名 + 结果”，卸载后再测下一个。</li>
+    </ol>
+  </section>
+
+  <div class="warn">
+    <strong>诊断包的 versionCode 故意设为 1。</strong>
+    所以直接覆盖手机上的 1.0.2/1.0.3 会安装失败；这是正常现象，目的是阻止误“更新”。必须卸载旧包后再装。若你没卸载却装上了，说明测试被污染了。
+  </div>
+
+  <h2>对照与诊断包</h2>
+
+  <div class="pkg">
+    <div class="pkg-top"><h3>1.0.2 原版对照</h3><span class="tag">204,316 字节</span></div>
+    <p>先做这个。如果 1.0.2 <strong>全新安装</strong>也显示受控，就说明是系统的安装来源限制，不是 1.0.3 的内容；后面诊断包不用测就能下结论。</p>
+    <div class="meta">versionName 1.0.2 · versionCode 3</div>
+    <a class="btn" href="LuaHot-1.0.2.apk">下载 1.0.2</a>
+  </div>
+
+  <div class="pkg">
+    <div class="pkg-top"><h3>1.0.3 原版对照</h3><span class="tag">48,736,315 字节</span></div>
+    <p>全新安装的 1.0.3。这个文件使用之前已发布的同一个 R2 对象（ETag / 大小与本地一致）。</p>
+    <div class="meta">versionName 1.0.3 · versionCode 4</div>
+    <a class="btn" href="../LuaHot-1.0.3.apk">下载 1.0.3</a>
+  </div>
+
+  <div class="grid">
+    <div class="pkg">
+      <div class="pkg-top"><h3>A · 去新增权限</h3><span class="tag">48,736,151 字节</span></div>
+      <p>去掉 1.0.3 新增的 5 个权限；WebRTC 库和前台服务声明仍在。用于验证“是不是新权限导致的”。</p>
+      <div class="meta">versionName 1.0.3-diagA-noperm<br>versionCode 1</div>
+      <a class="btn" href="LuaHot-1.0.3-diagA-noperm.apk">下载 A</a>
+      <p class="note">不要用来跑远程，权限不完整。</p>
+    </div>
+    <div class="pkg">
+      <div class="pkg-top"><h3>B · 只留 arm64 库</h3><span class="tag">12,826,784 字节</span></div>
+      <p>只保留 arm64-v8a 的 WebRTC 原生库，其余与 1.0.3 相同；对三星真机功能正常。用于验证“原生库/ABI/包体积”是否有关。</p>
+      <div class="meta">versionName 1.0.3-diagB-arm64<br>versionCode 1</div>
+      <a class="btn" href="LuaHot-1.0.3-diagB-arm64.apk">下载 B</a>
+    </div>
+    <div class="pkg">
+      <div class="pkg-top"><h3>C · 去掉 WebRTC 原生库</h3><span class="tag">489,402 字节</span></div>
+      <p>去掉全部 WebRTC 原生库，权限保留。只用于看无障碍开关；<strong>不能跑远程</strong>。</p>
+      <div class="meta">versionName 1.0.3-diagC-nowebrtc<br>versionCode 1</div>
+      <a class="btn" href="LuaHot-1.0.3-diagC-nowebrtc.apk">下载 C</a>
+      <p class="note">只验证安装/无障碍，不要用于正常远程。</p>
+    </div>
+  </div>
+
+  <h2>结果怎么判断</h2>
+  <ul>
+    <li><strong>1.0.2 全新安装也受控</strong>：问题不在 1.0.3 的内容，是 Android 对侧载应用的受限设置；要解决只能允许受限设置或改用受信任分发。</li>
+    <li><strong>1.0.2 正常、1.0.3 受控</strong>：再看 A/B/C 哪个出现差异。A 正常 → 新增权限；B 正常 → 原生库/ABI/体积相关；C 正常 → WebRTC 原生库相关。</li>
+    <li><strong>1.0.2 正常，但 A/B/C 全新安装也都受控</strong>：这几个内容部分都不是原因；下一步再按安装状态/清单服务/代码继续排查。</li>
+  </ul>
+
+  <details>
+    <summary>可选：用 ADB 直接读系统状态</summary>
+    <p>如果三星能连 adb（或通过 KEZ 的 ADB 控制台），执行：</p>
+<pre>adb shell cmd appops get com.naot.luahot ACCESS_RESTRICTED_SETTINGS
+adb shell dumpsys package com.naot.luahot | findstr /I "installerPackageName packageSource"</pre>
+    <p><code>ACCESS_RESTRICTED_SETTINGS: allow</code> 表示已放行；<code>default / ignore / deny</code> 表示受限。<code>packageSource</code>：<code>0</code> 未指定、<code>1</code> 其它、<code>2</code> 应用商店、<code>3</code> 本地文件、<code>4</code> 下载文件。</p>
+  </details>
+
+  <details>
+    <summary>展开查看 5 个新增权限</summary>
+    <p><code>ACCESS_NETWORK_STATE</code>、<code>CHANGE_NETWORK_STATE</code>、<code>FOREGROUND_SERVICE</code>、<code>FOREGROUND_SERVICE_MEDIA_PROJECTION</code>、<code>POST_NOTIFICATIONS</code>。</p>
+    <p class="note">诊断 A 只移除了这 5 个权限；1.0.2 和 1.0.3 都保留 <code>INTERNET</code>。</p>
+  </details>
+
+  <details>
+    <summary>SHA-256</summary>
+    <div class="hash">1.0.2: 63F76B8CFAF5196CF6A2A479B4D267332FCAE8C96C7CFE8DA11B0C8686CBE85A</div>
+    <div class="hash">1.0.3: C4A34E3E69CC2B59AF0E2C25BB540BF2B30AFFE729C2F662D0D5F0E0BEF9FC05</div>
+    <div class="hash">A: 18F774DA1915B95E63B9F2EA4574F1604B23339FC027C9AEA1119FBCFB5021F5</div>
+    <div class="hash">B: ACB283BF4D68DBED504ED5314F98D73BED8F77B13BBCB0243B4A92E34D531AAC</div>
+    <div class="hash">C: 2F8B78ACED4D99B152A892C07EA3DC25929CA3CF24B5661DCAC43DAB1A94DF86</div>
+  </details>
+
+  <div class="qrbox">
+    <h3>本页二维码</h3>
+    <p class="note">用手机浏览器扫码；微信内置浏览器可能拦截 APK 下载。</p>
+    <img src="qr-luahot-diag.png" alt="测试页二维码">
+    <p><a href="qr-luahot-diag.png">下载二维码图片</a></p>
+  </div>
+
+  <p class="footer">
+    所有 APK 使用同一个包名和同一张签名证书；请每次只安装一个。诊断包不是正式发布版本。<br>
+    生成时间：2026-12-26。
+  </p>
+</main>
+</body>
+</html>

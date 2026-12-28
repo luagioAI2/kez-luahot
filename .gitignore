@@ -1,0 +1,11 @@
+﻿# temp working files
+tmp-*
+*.tmp
+.tmp/
+# scratch copy of the source tree used for experiments
+v2/
+# build outputs / packaged APKs are recorded by SHA-256 in docs/stages
+dist/*.apk
+app/build/
+.gradle/
+local.properties

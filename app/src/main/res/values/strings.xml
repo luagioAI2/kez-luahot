@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lua 热更</string>
+    <string name="accessibility_service_label">Lua 热更 · 无障碍执行</string>
+    <string name="accessibility_service_description">允许已加载的 Lua 脚本执行点击、滑动等无障碍操作。仅在开启本服务后生效。</string>
+
+    <string name="header_title">Lua 热更</string>
+    <string name="header_subtitle">远程更新 Lua 脚本 · 无障碍自动化</string>
+
+    <string name="label_accessibility">无障碍服务</string>
+    <string name="status_accessibility_off">● 未开启</string>
+    <string name="status_accessibility_on">● 已开启</string>
+    <string name="status_accessibility_connecting">● 已开启 · 连接中</string>
+    <string name="btn_open_accessibility">开启无障碍权限</string>
+    <string name="btn_accessibility_settings">无障碍设置</string>
+    <string name="hint_accessibility">开启时 App 会弹出引导，并尽量定位到本应用的无障碍服务；开启后自动回到 App。</string>
+
+    <string name="guide_title">开启无障碍权限</string>
+    <string name="guide_subtitle">按下面 3 步操作，系统会尽量定位并高亮「Lua 热更」服务；最后是否开启由你决定。</string>
+    <string name="guide_step_1">进入系统设置 →「无障碍」。</string>
+    <string name="guide_step_2">点「已安装的服务」（部分机型叫「已下载的服务」或「已安装的应用」），找到「Lua 热更 · 无障碍执行」。</string>
+    <string name="guide_step_3">点开它并打开开关。开启成功后会自动回到 App。</string>
+    <string name="guide_tip">三星 One UI 会直接定位到「已安装的服务」并高亮本应用；找不到时可在设置顶部搜索「Lua 热更」。</string>
+    <string name="btn_guide_open">去开启</string>
+    <string name="btn_guide_later">暂不开启</string>
+
+    <string name="webrtc_share_channel">屏幕共享</string>
+    <string name="webrtc_share_title">正在共享屏幕</string>
+    <string name="webrtc_share_text">WebRTC 客服协助进行中</string>
+    <string name="label_script_url">脚本更新地址（URL）</string>
+    <string name="hint_script_url">https://example.com/main.lua</string>
+    <string name="btn_hot_update">热更并运行</string>
+    <string name="btn_run_local">运行本地</string>
+    <string name="btn_stop">停止</string>
+    <string name="btn_rollback">回滚上一版</string>
+    <string name="auto_update">启动时自动热更并运行</string>
+    <string name="script_info_empty">当前脚本：无</string>
+
+    <string name="label_log">运行日志</string>
+    <string name="btn_clear_log">清空</string>
+    <string name="log_placeholder">等待运行脚本…</string>
+    <string name="footer_warning">脚本以 App 权限运行，请只加载你信任的地址（建议 HTTPS）。</string>
+</resources>

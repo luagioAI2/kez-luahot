@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0B1220</color>
+    <color name="bg_card">#111D31</color>
+    <color name="bg_input">#0C1626</color>
+    <color name="bg_log">#0A1322</color>
+    <color name="stroke">#22314A</color>
+    <color name="accent">#3B82F6</color>
+    <color name="accent_pressed">#2563EB</color>
+    <color name="accent_text">#06121F</color>
+    <color name="text_primary">#E6EDF7</color>
+    <color name="text_secondary">#93A4BC</color>
+    <color name="text_muted">#64748B</color>
+    <color name="success">#34D399</color>
+    <color name="danger">#F87171</color>
+    <color name="warning">#FBBF24</color>
+    <color name="secondary_btn">#1B2A41</color>
+    <color name="secondary_btn_pressed">#243654</color>
+    <color name="secondary_btn_disabled">#182234</color>
+    <color name="danger_btn">#2A1A20</color>
+    <color name="danger_btn_pressed">#3A2229</color>
+    <color name="danger_btn_disabled">#1D191E</color>
+    <color name="primary_disabled">#2E4364</color>
+    <color name="icon_bg">#1D4ED8</color>
+    <color name="log_text">#C7D2E4</color>
+</resources>

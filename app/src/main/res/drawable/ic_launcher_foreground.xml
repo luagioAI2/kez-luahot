@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- script page -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,26 h40 a8,8 0 0 1 8,8 v40 a8,8 0 0 1 -8,8 h-40 a8,8 0 0 1 -8,-8 v-40 a8,8 0 0 1 8,-8 z" />
+
+    <!-- code lines -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M38,42 L56,42"
+        android:strokeColor="#1D4ED8"
+        android:strokeLineCap="round"
+        android:strokeWidth="4" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M38,52 L62,52"
+        android:strokeColor="#1D4ED8"
+        android:strokeLineCap="round"
+        android:strokeWidth="4" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M38,62 L52,62"
+        android:strokeColor="#1D4ED8"
+        android:strokeLineCap="round"
+        android:strokeWidth="4" />
+
+    <!-- hot-update indicator -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M66,71 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+</vector>

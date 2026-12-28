@@ -1,0 +1,440 @@
+package com.naot.luahot;
+
+import android.content.Context;
+
+import org.luaj.vm2.Globals;
+import org.luaj.vm2.LuaError;
+import org.luaj.vm2.LuaTable;
+import org.luaj.vm2.LuaValue;
+import org.luaj.vm2.Varargs;
+import org.luaj.vm2.lib.OneArgFunction;
+import org.luaj.vm2.lib.TwoArgFunction;
+import org.luaj.vm2.lib.VarArgFunction;
+import org.luaj.vm2.lib.ZeroArgFunction;
+import org.luaj.vm2.lib.jse.JsePlatform;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Runs one Lua script at a time on a worker thread (LuaJ, pure Java) and exposes
+ * a small bridge API for logging, HTTP, device info and accessibility gestures.
+ */
+public class LuaEngine {
+
+    public interface Host {
+        void log(String line);
+
+        void toast(String message);
+
+        boolean isAccessibilityEnabled();
+
+        boolean requestAccessibility();
+
+        void onStateChanged(boolean running);
+
+        boolean startWebRtc(String signalUrl, String room, String iceServersJson);
+
+        String pollWebRtcEvent(long timeoutMs);
+
+        void stopWebRtc();
+    }
+
+    private static final int MAX_HTTP_BYTES = 2 * 1024 * 1024;
+    private static final long SLEEP_SLICE_MS = 50L;
+
+    private final Context appContext;
+    private final Host host;
+    private final AtomicBoolean running = new AtomicBoolean(false);
+    private volatile boolean stopRequested = false;
+    private volatile Thread worker;
+
+    public LuaEngine(Context context, Host host) {
+        this.appContext = context.getApplicationContext();
+        this.host = host;
+    }
+
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    /** Requests the script to stop. The Lua debug hook aborts CPU-bound loops. */
+    public void stop() {
+        stopRequested = true;
+        try {
+            host.stopWebRtc();
+        } catch (Throwable ignored) {
+            // Best effort: the script thread finally block also calls stopWebRtc.
+        }
+        Thread t = worker;
+        if (t != null) {
+            t.interrupt();
+        }
+    }
+
+    public void run(final String source, final String label) {
+        if (!running.compareAndSet(false, true)) {
+            host.log("已有脚本正在运行，请先停止。");
+            return;
+        }
+        stopRequested = false;
+        host.onStateChanged(true);
+        Thread thread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                execute(source, label);
+            }
+        }, "lua-script");
+        thread.setDaemon(true);
+        worker = thread;
+        thread.start();
+    }
+
+    private void execute(String source, String label) {
+        try {
+            Globals globals = JsePlatform.debugGlobals();
+            installApis(globals);
+            // Check the stop flag every 2000 VM instructions so infinite Lua loops
+            // can be aborted without killing the process.
+            globals.load(
+                    "debug.sethook(function() if hot.isStopped() then error('脚本已停止') end end, '', 2000)",
+                    "=hook").call();
+            host.log("▶ 开始运行：" + label);
+            globals.load(source, "main.lua").call();
+            host.log("■ 脚本执行结束");
+        } catch (LuaError e) {
+            if (stopRequested) {
+                host.log("■ 脚本已停止");
+            } else {
+                host.log("✖ Lua 错误：" + e.getMessage());
+            }
+        } catch (Throwable e) {
+            if (stopRequested || e instanceof InterruptedException) {
+                host.log("■ 脚本已停止");
+            } else {
+                host.log("✖ 运行异常：" + e);
+            }
+        } finally {
+            try {
+                host.stopWebRtc();
+            } catch (Throwable ignored) {
+                // The native session may already be gone.
+            }
+            running.set(false);
+            worker = null;
+            host.onStateChanged(false);
+        }
+    }
+
+    private void installApis(Globals g) {
+        g.set("log", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 1; i <= args.narg(); i++) {
+                    if (i > 1) {
+                        sb.append('\t');
+                    }
+                    sb.append(args.arg(i).tojstring());
+                }
+                host.log(sb.toString());
+                return LuaValue.NIL;
+            }
+        });
+
+        g.set("toast", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                host.toast(arg.tojstring());
+                return LuaValue.NIL;
+            }
+        });
+
+        g.set("sleep", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                sleepInterruptible(arg.checklong());
+                return LuaValue.NIL;
+            }
+        });
+
+        g.set("http", httpApi());
+
+        LuaTable hot = new LuaTable();
+        hot.set("isStopped", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(stopRequested);
+            }
+        });
+        g.set("hot", hot);
+
+        g.set("device", deviceApi());
+        g.set("accessibility", accessibilityApi());
+        g.set("requestAccessibility", g.get("accessibility").get("request"));
+        g.set("webrtc", webrtcApi());
+    }
+
+    /**
+     * Minimal WebRTC transport bridge.
+     *
+     * webrtc.start(url, room[, iceJson]) starts the screen share permission/service flow.
+     * webrtc.poll(timeoutMs)    returns {type=..., value=...} or nil; control
+     *                           events contain the raw data-channel line.
+     * webrtc.stop()             stops the session.
+     *
+     * iceJson is the standard RTCIceServer array JSON, for example:
+     * [{"urls":["turn:host:443?transport=tcp"],"username":"u","credential":"p"}]
+     */
+    private LuaTable webrtcApi() {
+        LuaTable rtc = new LuaTable();
+
+        rtc.set("start", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                if (args.narg() < 2) {
+                    throw new LuaError("webrtc.start(url, room[, iceJson])");
+                }
+                String signalUrl = args.arg(1).checkjstring();
+                String room = args.arg(2).checkjstring();
+                String iceJson = args.narg() >= 3 ? args.arg(3).optjstring("") : "";
+                return LuaValue.valueOf(host.startWebRtc(signalUrl, room, iceJson));
+            }
+        });
+
+        rtc.set("stop", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                host.stopWebRtc();
+                return LuaValue.NIL;
+            }
+        });
+
+        rtc.set("poll", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                long timeout = Math.max(0L, arg.optlong(0L));
+                long deadline = System.currentTimeMillis() + timeout;
+                try {
+                    while (true) {
+                        if (stopRequested) {
+                            throw new LuaError("脚本已停止");
+                        }
+                        long remaining = deadline - System.currentTimeMillis();
+                        if (timeout <= 0) {
+                            remaining = 0;
+                        }
+                        long slice = Math.min(100L, Math.max(0L, remaining));
+                        String raw = host.pollWebRtcEvent(slice);
+                        if (raw != null) {
+                            return webrtcEvent(raw);
+                        }
+                        if (timeout <= 0 || remaining <= 0) {
+                            return LuaValue.NIL;
+                        }
+                        Thread.sleep(10L);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new LuaError("脚本已停止");
+                }
+            }
+        });
+
+        return rtc;
+    }
+
+    private static LuaValue webrtcEvent(String raw) {
+        int split = raw.indexOf(' ');
+        String type = split < 0 ? raw : raw.substring(0, split);
+        String value = split < 0 ? "" : raw.substring(split + 1);
+        LuaTable event = new LuaTable();
+        event.set("type", type);
+        event.set("value", value);
+        return event;
+    }
+
+    private LuaTable httpApi() {
+        LuaTable http = new LuaTable();
+        http.set("get", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                try {
+                    return LuaValue.valueOf(httpGet(arg.checkjstring()));
+                } catch (Exception e) {
+                    throw new LuaError("http.get 失败: " + e.getMessage());
+                }
+            }
+        });
+        return http;
+    }
+
+    private LuaTable deviceApi() {
+        LuaTable device = new LuaTable();
+        device.set("width", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(
+                        appContext.getResources().getDisplayMetrics().widthPixels);
+            }
+        });
+        device.set("height", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(
+                        appContext.getResources().getDisplayMetrics().heightPixels);
+            }
+        });
+        device.set("density", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(
+                        (double) appContext.getResources().getDisplayMetrics().density);
+            }
+        });
+        return device;
+    }
+
+    private LuaTable accessibilityApi() {
+        LuaTable acc = new LuaTable();
+
+        acc.set("isEnabled", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(host.isAccessibilityEnabled());
+            }
+        });
+
+        acc.set("isConnected", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(LuaAccessibilityService.isConnected());
+            }
+        });
+
+        acc.set("request", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                boolean ok;
+                try {
+                    ok = host.requestAccessibility();
+                } catch (Throwable t) {
+                    ok = false;
+                }
+                return LuaValue.valueOf(ok);
+            }
+        });
+
+        acc.set("click", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue x, LuaValue y) {
+                return LuaValue.valueOf(
+                        LuaAccessibilityService.performClick(
+                                (float) x.checkdouble(), (float) y.checkdouble()));
+            }
+        });
+
+        acc.set("swipe", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                float x1 = (float) args.arg(1).checkdouble();
+                float y1 = (float) args.arg(2).checkdouble();
+                float x2 = (float) args.arg(3).checkdouble();
+                float y2 = (float) args.arg(4).checkdouble();
+                long duration = args.narg() >= 5 ? args.arg(5).checklong() : 300L;
+                return LuaValue.valueOf(
+                        LuaAccessibilityService.performSwipe(x1, y1, x2, y2, duration));
+            }
+        });
+
+        acc.set("back", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(LuaAccessibilityService.performBack());
+            }
+        });
+
+        acc.set("home", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(LuaAccessibilityService.performHome());
+            }
+        });
+
+        acc.set("recents", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(LuaAccessibilityService.performRecents());
+            }
+        });
+
+        return acc;
+    }
+
+    private void sleepInterruptible(long millis) {
+        if (millis <= 0) {
+            return;
+        }
+        long deadline = System.currentTimeMillis() + millis;
+        while (true) {
+            if (stopRequested) {
+                throw new LuaError("脚本已停止");
+            }
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0) {
+                return;
+            }
+            try {
+                Thread.sleep(Math.min(remaining, SLEEP_SLICE_MS));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new LuaError("脚本已停止");
+            }
+        }
+    }
+
+    private static String httpGet(String urlString) throws IOException {
+        URL url = new URL(urlString);
+        String protocol = url.getProtocol();
+        if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
+            throw new IOException("只支持 http/https 地址");
+        }
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Cache-Control", "no-cache");
+            connection.setRequestProperty("User-Agent", "LuaHot/1.0");
+            int code = connection.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new IOException("HTTP " + code);
+            }
+            try (InputStream in = connection.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int read;
+                int total = 0;
+                while ((read = in.read(buffer)) != -1) {
+                    total += read;
+                    if (total > MAX_HTTP_BYTES) {
+                        throw new IOException("响应内容过大（上限 2MB）");
+                    }
+                    out.write(buffer, 0, read);
+                }
+                return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            }
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+}

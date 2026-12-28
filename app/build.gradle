@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.naot.luahot'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.naot.luahot'
+        minSdk 24
+        targetSdk 34
+        versionCode 4
+        versionName '1.0.3'
+    }
+
+    signingConfigs {
+        release {
+            // Demo keystore kept in the repo so the delivered APK can be installed
+            // and upgraded. Replace it with your own key before real distribution.
+            storeFile rootProject.file('keystore/luahot.jks')
+            storePassword 'luahot123456'
+            keyAlias 'luahot'
+            keyPassword 'luahot123456'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation files('libs/luaj-jse-3.0.1.jar')
+    // Device-side WebRTC screen sharing + control DataChannel.
+    implementation 'io.github.webrtc-sdk:android:150.7871.10'
+    // Signaling WebSocket client (pure Java, no OkHttp/Kotlin).
+    implementation 'org.java-websocket:Java-WebSocket:1.6.1'
+    implementation 'org.slf4j:slf4j-nop:2.0.16'
+}
