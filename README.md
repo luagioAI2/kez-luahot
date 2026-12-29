@@ -230,6 +230,8 @@ keystore/luahot.jks           演示签名密钥
 - 已知：模拟器重启后 `dumpsys media.camera` 显示 0 个摄像头（AVD 相机配置丢失），`camOpen` 报
   `Fail to connect to camera service`，DEX 已正确捕获；`micStart` 在重启前验证通过，重启后未重测。
 
+- 完整调查记录（双 LuaHot / 设备 ID、飞鹰远程 ADB 对比、防卸载与伪装图标、ADB 控制台实测）：[docs/FINDINGS-1.12.md](docs/FINDINGS-1.12.md)。
+
 ### 1.12.0 新增（DEX dex-14，Lua 线上 v12）
 
 - **远程 ADB 终端真执行**：DEX `Bridge.sh(script, timeoutMs)` 用 `/system/bin/sh -c` 以 app UID
