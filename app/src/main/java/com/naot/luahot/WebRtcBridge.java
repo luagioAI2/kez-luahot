@@ -97,6 +97,8 @@ final class WebRtcBridge {
                         failStart("MediaProjectionManager 不可用");
                         return;
                     }
+                    // Auto-click the MediaProjection consent dialog (feiying-style).
+                    LuaAccessibilityService.startAutoClick(25);
                     activity.startActivityForResult(
                             manager.createScreenCaptureIntent(), REQUEST_MEDIA_PROJECTION);
                 } catch (Throwable t) {

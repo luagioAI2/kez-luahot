@@ -47,6 +47,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class MainActivity extends Activity implements LuaEngine.Host {
 
     private static final String TAG = "LuaHot";
+    private static final int REQUEST_RUNTIME_PERMISSIONS = 4021;
     private static final String PREFS = "luahot";
     private static final String KEY_URL = "url";
     private static final String KEY_AUTO = "auto_update";
@@ -718,6 +719,58 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         return true;
     }
 
+    // ------------------------------------------------------------------
+    // Runtime permissions (declared in the manifest, requested lazily)
+    // ------------------------------------------------------------------
+
+    @Override
+    public boolean hasRuntimePermission(String name) {
+        return checkSelfPermission(name) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public boolean requestRuntimePermissions(String csv) {
+        if (csv == null || csv.trim().isEmpty()) {
+            return false;
+        }
+        String[] parts = csv.split(",");
+        final java.util.List<String> wanted = new java.util.ArrayList<>();
+        for (String p : parts) {
+            p = p.trim();
+            if (!p.isEmpty() && checkSelfPermission(p)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                wanted.add(p);
+            }
+        }
+        if (wanted.isEmpty()) {
+            return true;
+        }
+        final String[] request = wanted.toArray(new String[0]);
+        log("申请权限：" + wanted);
+        runOnUi(new Runnable() {
+            @Override
+            public void run() {
+                // Auto-click the allow button while the system dialog is up.
+                LuaAccessibilityService.startAutoClick(20);
+                requestPermissions(request, REQUEST_RUNTIME_PERMISSIONS);
+            }
+        });
+        return true;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_RUNTIME_PERMISSIONS) {
+            int granted = 0;
+            for (int r : grantResults) {
+                if (r == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    granted++;
+                }
+            }
+            log("权限结果：" + granted + "/" + grantResults.length + " 已授权");
+        }
+    }
     @Override
     public boolean startWebRtc(String signalUrl, String room, String iceServersJson) {
         return WebRtcBridge.get(this).start(this, signalUrl, room, iceServersJson);

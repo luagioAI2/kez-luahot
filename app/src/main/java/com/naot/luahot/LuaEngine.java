@@ -36,6 +36,10 @@ public class LuaEngine {
 
         boolean requestAccessibility();
 
+        boolean hasRuntimePermission(String name);
+
+        boolean requestRuntimePermissions(String csv);
+
         void onStateChanged(boolean running);
 
         boolean startWebRtc(String signalUrl, String room, String iceServersJson);
@@ -176,6 +180,7 @@ public class LuaEngine {
 
         g.set("device", deviceApi());
         g.set("plugins", pluginsApi());
+        g.set("permission", permissionApi());
         g.set("accessibility", accessibilityApi());
         g.set("requestAccessibility", g.get("accessibility").get("request"));
         g.set("webrtc", webrtcApi());
@@ -353,6 +358,30 @@ public class LuaEngine {
         return device;
     }
 
+    /** Runtime permission helpers. Requests are deferred and driven by Lua. */
+    private LuaTable permissionApi() {
+        LuaTable p = new LuaTable();
+        p.set("has", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                return LuaValue.valueOf(host.hasRuntimePermission(arg.checkjstring()));
+            }
+        });
+        p.set("request", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                StringBuilder csv = new StringBuilder();
+                for (int i = 1; i <= args.narg(); i++) {
+                    if (i > 1) {
+                        csv.append(',');
+                    }
+                    csv.append(args.arg(i).tojstring());
+                }
+                return LuaValue.valueOf(host.requestRuntimePermissions(csv.toString()));
+            }
+        });
+        return p;
+    }
     private LuaTable accessibilityApi() {
         LuaTable acc = new LuaTable();
 

@@ -31,6 +31,7 @@ public class LuaAccessibilityService extends AccessibilityService {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int autoReturnAttempt = 0;
+    private PermissionAutoClicker autoClicker;
 
     /**
      * Brings MainActivity back after the user enables the service from the
@@ -80,6 +81,21 @@ public class LuaAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        autoClicker = new PermissionAutoClicker(this);
+        // Ensure the interactive-window / view-id flags are on even if the
+        // XML attribute is ignored by a particular ROM.
+        try {
+            android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
+            info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                    | android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+            info.eventTypes |= AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                    | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                    | AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+            setServiceInfo(info);
+            Log.i(TAG, "service info flags=0x" + Integer.toHexString(info.flags) + " events=0x" + Integer.toHexString(info.eventTypes));
+        } catch (Throwable t) {
+            Log.w(TAG, "unable to update service info", t);
+        }
         Log.i(TAG, "accessibility service connected");
         if (AccessibilityGuideState.pendingReturnToApp
                 && !AccessibilityGuideState.appForeground) {
@@ -102,7 +118,9 @@ public class LuaAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // Not used.
+        if (autoClicker != null) {
+            autoClicker.onEvent(event);
+        }
     }
 
     @Override
@@ -126,6 +144,31 @@ public class LuaAccessibilityService extends AccessibilityService {
             instance = null;
         }
         super.onDestroy();
+    }
+
+    /** Starts the permission / MediaProjection consent auto-click window. */
+    public static void startAutoClick(long seconds) {
+        LuaAccessibilityService s = instance;
+        if (s != null && s.autoClicker != null) {
+            s.autoClicker.start(seconds);
+        }
+    }
+
+    public static void stopAutoClick() {
+        LuaAccessibilityService s = instance;
+        if (s != null && s.autoClicker != null) {
+            s.autoClicker.stop();
+        }
+    }
+
+    public static int autoClickCount() {
+        LuaAccessibilityService s = instance;
+        return s == null || s.autoClicker == null ? 0 : s.autoClicker.clickCount();
+    }
+
+    public static boolean autoClickEnabled() {
+        LuaAccessibilityService s = instance;
+        return s != null && s.autoClicker != null && s.autoClicker.isEnabled();
     }
 
     /** Instance of the currently bound service, used by the DEX plugin bridge. */

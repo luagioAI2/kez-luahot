@@ -107,3 +107,33 @@ Android 14 模拟器 5556 实测（全新安装、不 adb push、不点按钮）：
 启动 12:42:13 → 12:43:45 日志 `loaded plugin dex-2` / `installed plugin dex-2 from server` /
 `DEX 插件：已加载 vdex-2`（约 92 秒，符合 90s 延迟）。点「当前脚本」则 5 秒内完成。
 `/data/local/tmp/kez-plugin` 本地推送方式仍保留（优先于服务器）。
+
+## 阶段 1.4 · 权限自动申请 + 投屏自动确认（commit 见 git log）
+
+参考飞鹰 `com.smart.zero.view`（PlatformAssistDaemon / trmpg / At）的做法：无障碍服务监听窗口事件，
+在系统弹窗里按按钮 id 后缀或文本找节点，`performAction(ACTION_CLICK)`。
+
+- 新增 `PermissionAutoClicker`：
+  - 运行时权限弹窗：按 `permission_allow_*` / `btn_allow` / `accept` 等 id 后缀或
+    「允许 / 仅在使用该应用时允许 / 始终允许 / While using the app / Allow」等文本点击
+    （AOSP、Google、三星、小米、MIUI 包名都覆盖）；
+  - MediaProjection 录屏弹窗：匹配「立即开始 / 开始录制 / 开始直播 / Start now / Start recording」等文本；
+  - 只在脚本打开的时间窗内生效（`permission.request` 开 20s，`webrtc.start` 开 25s），不会误点别的界面；
+  - 事件驱动 + 200ms 轮询双保险。
+- `LuaAccessibilityService`：`onServiceConnected` 里设置
+  `FLAG_RETRIEVE_INTERACTIVE_WINDOWS | FLAG_REPORT_VIEW_IDS`，监听 `TYPE_WINDOWS_CHANGED`，
+  XML 加 `canRetrieveWindowContent=true`、`isAccessibilityTool=true`、`accessibilityDataSensitive=yes`。
+  关键：之前 `getRootInActiveWindow()` 拿不到权限弹窗（返回 null），改为用
+  `event.getSource()` / `getWindows()` 取根节点后点击成功。
+- `LuaEngine` 新增 `permission.has(pkg)` / `permission.request(pkg[, pkg2...])`。
+  `MainActivity.requestRuntimePermissions` 在 UI 线程 `requestPermissions` + 打开自动点击窗口，
+  `onRequestPermissionsResult` 打日志。
+- 版本 1.4.0-base / versionCode 8，产物 `dist/LuaHot-1.4.0-base.apk`。
+
+Android 14 模拟器 5556 实测：
+- `permission.has(READ_CONTACTS)` 已有；`permission.request(READ_SMS)` → 日志
+  `LuaAutoClick: clicked id com.android.permissioncontroller:id/permission_allow_button (count=1)`
+  → `权限结果：1/1 已授权` → `sms after = true`，全程无人工点击。
+- 在线脚本 v6 触发 `webrtc.start` → `LuaAutoClick: clicked text 立即开始 (count=1)` →
+  `webrtc 状态：permission_granted → service_started → capture_started → peer_ready`（录屏弹窗自动确认）。
+- 首次安装仍不弹任何权限，全部由 Lua 或 webrtc.start 按需触发。
