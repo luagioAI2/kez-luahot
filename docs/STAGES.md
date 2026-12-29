@@ -258,3 +258,22 @@ Android 14 模拟器 5556 实测：
   `hellodqrs`（ts 13:28:38）—— Lua 侧 `keys` 上报链路生效。
 - 截图：`docs/kez-console-luahot-projection.jpg` 是 Console 投屏 img 的实时帧（360x640）。
 - 注意：本机 KEZ Console 窗口被最小化/隐藏（160x28），PrintWindow 只能截到标题栏；Console 无最大化。
+
+## 阶段 1.10 · KEZ 无障碍控制台功能覆盖（Lua 逻辑 + DEX 能力）
+
+- base 1.10.0（versionCode 14）：只加 3 个 Manifest 权限（READ_CALL_LOG / ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION），Java 代码无新增。
+- DEX 插件 dex-4/dex-5（manifest version=dex-5，sha256 b02ff47a…bfe0）在 Bridge 中新增 Android 能力：
+  clipboard、location、sms、contacts、calls、files(path)、devinfo、battery、volume、vibrate、tts、dial、openUrl、toast、
+  typeChar、backspace、sendSms、b64、unzipText；nodes 增加 className 别名。Lua 侧通过 dex.call(...) 使用。
+- `samples/btmob-console.lua`（线上 v8）新增：
+  - 数据页签：SMS（[>DAT<] 行）、Conts（[>ARY<]）、calls、files（get0/路径）、Deviceinfo、VLinks（空）、clip、LOC；
+  - 读屏：`scread cas=1/0` 图片帧（每 700ms），`KezNodes` → `type:"keznodes"`（每 1s，含 bounds/screen）——Console 节点读屏可渲染文字；
+  - `tols`：v/tts/cp/o/t 分别调 DEX vibrate/tts/dial/openUrl/toast；`screen paste/achar/bs/vol/block`；
+  - `Activitys GK <date>` 读 keylog.recent；`Sleep` → dex lock；`chat` → toast；`trm l/e` 回显（简易，不含真实 shell 执行）。
+- 实测（Android 14 模拟器 5556，Console 0.5.4）：
+  - device.contacts/calls/files 返回数据（先用 adb content insert 造了 3 条联系人/通话记录）；
+  - scread 6 帧/5s，Console 读屏 tab 出现 360x640 图片；节点模式 Console 文本出现“Lua 热更/热更并运行”；
+  - screen.start 20 帧/12s、touch.tap/swipe、text.inject、keylog.start/history（含 zz9）仍正常；
+  - device.info 返回机型/Android 14/SDK 44/分辨率/存储；device.clipboard 空串（模拟器剪贴板空），device.location -999（无定位 fix）。
+- 已知未覆盖：相机/麦克风流、真实 trm shell 执行、Contacts 写入/删除、离线记录 GA/GF/GV/GU、屏幕遮挡的 HTML 覆盖层效果、
+  来电/短信发送 UI（DEX sendSms/dial 已接）。

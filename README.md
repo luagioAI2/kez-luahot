@@ -199,3 +199,14 @@ keystore/luahot.jks           演示签名密钥
 - Lua 脚本仍在 App 进程的 Activity 所属线程中运行；WebRTC 运行期间由 `WebRtcShareService` 前台服务维持进程和屏幕采集，但停止脚本、撤销录屏授权或移除 App 任务后会话也会结束。脚本本身不因切到游戏而停止。
 - 如果打算上架应用商店，请先确认目标商店对「使用无障碍服务做自动化」的政策要求。
 - 已在 Android 11（LDPlayer）与 Android 14（BlueStacks）模拟器上验证：热更、语法校验、回滚、自动热更、无障碍跳转/开启检测、点击/滑动、死循环停止。
+
+### 1.10.0 新增（DEX dex-5）
+
+- DEX `Bridge` 新增能力（Lua 通过 `dex.call(method, ...)` 调用，只做 Android 数据/系统动作，不含协议）：
+  `clipboard`、`location`、`sms`、`contacts`、`calls`、`files(path)`、`devinfo`、`battery`、`volume(up|down)`、
+  `vibrate(ms)`、`tts(text,lang)`、`dial(number)`、`openUrl(url)`、`toast(text)`、`typeChar(ch)`、`backspace`、
+  `sendSms(number,body)`、`b64(str)`、`unzipText(zipB64,entry)`；`nodes()` 结果同时带 `className` 与 `class`。
+- `samples/btmob-console.lua` 覆盖 KEZ 无障碍控制台页签：短信/通讯录/通话记录/文件/剪贴板/定位/设备详情、
+  读屏（`scread` 图片流 + `KezNodes` 无障碍节点数组）、按键记录（keys）、`tols`（震动/朗读/拨号/打开链接/Toast）。
+- 1.10.0 base 只在 Manifest 增加了 `READ_CALL_LOG`、`ACCESS_FINE_LOCATION`、`ACCESS_COARSE_LOCATION` 三个权限（供 DEX 读取）。
+- 远程插件 manifest：`version=dex-5`（sha256 `b02ff47a…bfe0`），每次脚本启动都会 `plugins.install()` 检查更新。
