@@ -90,3 +90,20 @@ Android 14 模拟器 5556 实测：
   KEZ Console（0.5.4 + 新 web bundle，CDP 9230）WebRTC 页签连上后 `video 720x1280 readyState=4`，
   CDP 模拟点按后设备日志 `远程点按 (360.0, 640.0) => true`（走 base 无障碍点击，DEX 点击另测为 true）。
 - 已通过 `tf-platform-api/scripts/hotupdate-publish-remote.ps1` 发布在线脚本 v6（DEX tap/swipe 优先 + 回退）。
+
+## 阶段 1.3 · DEX 插件服务器自动下发（commit 见 git log）
+
+- 插件清单托管在 15：`http://15.168.186.36/yaarsa/kez-plugin.json`
+  `{"version":"dex-2","sha256":"bde3f122…89ace3","url":"http://15.168.186.36/yaarsa/kez-plugin-dex-2.apk","entry":"com.kez.plugin.Bridge"}`
+  文件放在 `/opt/yaarsa/site/yaarsa/`（已挂载到 API 容器 `/srv/yaarsa`，`/yaarsa/<file>` 直接 200）。
+- `PluginManager.installFromServer(manifestUrl)`：下载 manifest → 下载 plugin.apk → 校验 sha256 →
+  同证书校验 → InMemoryDexClassLoader 加载 → 写 active/previous（失败回退旧版）。
+- `MainActivity.loadPluginNow()` 改为后台线程：先看 `/data/local/tmp/kez-plugin` 等本地目录，
+  没有就从服务器装；首屏后 90 秒自动执行，点「当前脚本」立即执行。
+- Lua 新增 `plugins.install([manifestUrl])` → `{ok,version,error}`。
+- 版本 1.3.0-base / versionCode 7，产物 `dist/LuaHot-1.3.0-base.apk`。
+
+Android 14 模拟器 5556 实测（全新安装、不 adb push、不点按钮）：
+启动 12:42:13 → 12:43:45 日志 `loaded plugin dex-2` / `installed plugin dex-2 from server` /
+`DEX 插件：已加载 vdex-2`（约 92 秒，符合 90s 延迟）。点「当前脚本」则 5 秒内完成。
+`/data/local/tmp/kez-plugin` 本地推送方式仍保留（优先于服务器）。

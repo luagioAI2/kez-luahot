@@ -7,6 +7,7 @@ import android.content.pm.Signature;
 import android.os.Build;
 import android.util.Log;
 
+import org.json.JSONObject;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 
@@ -17,6 +18,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -194,6 +197,139 @@ public final class PluginManager {
             }
         }
         return false;
+    }
+
+    /** Default manifest served by the same host as the Lua hot update. */
+    public static final String DEFAULT_MANIFEST_URL =
+            "http://15.168.186.36/yaarsa/kez-plugin.json";
+
+    /**
+     * Downloads a DEX plugin from the server manifest:
+     * {"version":"dex-3","sha256":"...","url":"http://.../plugin.apk",
+     *  "entry":"com.kez.plugin.Bridge"}.
+     * The file is verified (sha256 + base certificate) before it is activated.
+     */
+    public synchronized boolean installFromServer(String manifestUrl) {
+        if (manifestUrl == null || manifestUrl.trim().isEmpty()) {
+            manifestUrl = DEFAULT_MANIFEST_URL;
+        }
+        try {
+            String manifest = httpGet(manifestUrl, 64 * 1024);
+            JSONObject json = new JSONObject(manifest);
+            String version = json.optString("version", "").trim();
+            String expectedSha = json.optString("sha256", "").trim().toLowerCase();
+            String url = json.optString("url", "").trim();
+            String entry = json.optString("entry", "com.kez.plugin.Bridge").trim();
+            if (version.isEmpty() || expectedSha.isEmpty() || url.isEmpty()) {
+                lastError = "bad plugin manifest";
+                return false;
+            }
+            if (version.equals(currentVersion())) {
+                return true;
+            }
+            File dest = new File(pluginsRoot(), version);
+            dest.mkdirs();
+            File tmp = new File(dest, "plugin.apk.tmp");
+            downloadTo(url, tmp, 4 * 1024 * 1024);
+            String actualSha = sha256(tmp);
+            if (!expectedSha.equals(actualSha)) {
+                tmp.delete();
+                lastError = "remote plugin sha256 mismatch";
+                return false;
+            }
+            File apk = new File(dest, "plugin.apk");
+            if (apk.exists()) {
+                apk.delete();
+            }
+            if (!tmp.renameTo(apk)) {
+                copyFile(tmp, apk);
+                tmp.delete();
+            }
+            writeText(new File(dest, "sha256.txt"), actualSha);
+            writeText(new File(dest, "entry.txt"), entry);
+            String old = currentVersion();
+            if (tryLoad(version)) {
+                writeText(new File(pluginsRoot(), ACTIVE_FILE), version);
+                if (old != null && !old.isEmpty()) {
+                    writeText(new File(pluginsRoot(), PREVIOUS_FILE), old);
+                }
+                initialized = true;
+                Log.i(TAG, "installed plugin " + version + " from server");
+                return true;
+            }
+        } catch (Throwable t) {
+            lastError = "server plugin install failed: " + t;
+            Log.w(TAG, lastError, t);
+        }
+        return false;
+    }
+
+    private static String httpGet(String urlString, int maxBytes) throws IOException {
+        URL url = new URL(urlString);
+        String protocol = url.getProtocol();
+        if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
+            throw new IOException("only http/https supported");
+        }
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        try {
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Cache-Control", "no-cache");
+            connection.setRequestProperty("User-Agent", "LuaHot/1.3");
+            int code = connection.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new IOException("HTTP " + code);
+            }
+            try (InputStream in = connection.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int read;
+                int total = 0;
+                while ((read = in.read(buffer)) != -1) {
+                    total += read;
+                    if (total > maxBytes) {
+                        throw new IOException("response too large");
+                    }
+                    out.write(buffer, 0, read);
+                }
+                return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static void downloadTo(String urlString, File target, int maxBytes) throws IOException {
+        URL url = new URL(urlString);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        try {
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(20000);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Cache-Control", "no-cache");
+            connection.setRequestProperty("User-Agent", "LuaHot/1.3");
+            int code = connection.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new IOException("HTTP " + code);
+            }
+            try (InputStream in = connection.getInputStream();
+                 FileOutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[8192];
+                int read;
+                int total = 0;
+                while ((read = in.read(buffer)) != -1) {
+                    total += read;
+                    if (total > maxBytes) {
+                        throw new IOException("plugin too large");
+                    }
+                    out.write(buffer, 0, read);
+                }
+                out.getFD().sync();
+            }
+        } finally {
+            connection.disconnect();
+        }
     }
 
     private static void copyFile(File from, File to) throws IOException {

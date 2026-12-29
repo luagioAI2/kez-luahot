@@ -297,6 +297,18 @@ public class LuaEngine {
                 return r;
             }
         });
+        plugins.set("install", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                String url = args.narg() >= 1 ? args.arg(1).optjstring("") : "";
+                boolean ok = PluginManager.get(appContext).installFromServer(url);
+                LuaTable r = new LuaTable();
+                r.set("ok", LuaValue.valueOf(ok));
+                r.set("version", PluginManager.get(appContext).currentVersion());
+                r.set("error", PluginManager.get(appContext).lastError());
+                return r;
+            }
+        });
         plugins.set("call", new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs args) {

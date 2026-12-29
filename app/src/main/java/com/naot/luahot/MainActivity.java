@@ -203,12 +203,22 @@ public class MainActivity extends Activity implements LuaEngine.Host {
     /** Loads a staged DEX plugin (if any) and reports the result in the log. */
     private void loadPluginNow() {
         final PluginManager pm = PluginManager.get(getApplicationContext());
-        pm.installFromDirs();
-        pm.ensureLoaded();
-        final String version = pm.currentVersion();
-        log(version.isEmpty()
-                ? "DEX 插件：未加载（" + pm.lastError() + "）"
-                : "DEX 插件：已加载 v" + version);
+        final android.content.Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                pm.installFromDirs();
+                if (pm.currentVersion().isEmpty()) {
+                    // Fall back to the plugin manifest hosted on the same 15 host.
+                    pm.installFromServer(PluginManager.DEFAULT_MANIFEST_URL);
+                }
+                pm.ensureLoaded();
+                final String version = pm.currentVersion();
+                log(version.isEmpty()
+                        ? "DEX 插件：未加载（" + pm.lastError() + "）"
+                        : "DEX 插件：已加载 v" + version);
+            }
+        }, "plugin-load").start();
     }
 
     private void bindViews() {
