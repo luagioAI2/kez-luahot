@@ -277,3 +277,17 @@ Android 14 模拟器 5556 实测：
   - device.info 返回机型/Android 14/SDK 44/分辨率/存储；device.clipboard 空串（模拟器剪贴板空），device.location -999（无定位 fix）。
 - 已知未覆盖：相机/麦克风流、真实 trm shell 执行、Contacts 写入/删除、离线记录 GA/GF/GV/GU、屏幕遮挡的 HTML 覆盖层效果、
   来电/短信发送 UI（DEX sendSms/dial 已接）。
+
+## 阶段 1.11 · 权限/音量/相机/麦克风 + 阅读屏幕对齐飞鹰
+
+- DEX dex-11（sha256 618f0fbb…cbd3）：volumeGet/volumeSet、perms、openSettings、camOpen/camShot/camClose（Camera API1 + HandlerThread 异步）、micStart/micPoll/micStop（AudioRecord → WAV base64）、screadLayer(width,color,boxes,zoom)。
+- Lua 线上 v10：Permissions R → openSettings；Camera ON/OFF 帧循环；mic ON/OFF 帧循环；scread 用 screadLayer 文字层（黑底+绿字+节点框，zoom 60%~180%），sklecolor 改色，ST 开关框。
+- 修复：Lua 脚本里重复的 splitWrk/onWrk 定义导致 Camera 分支被旧版覆盖（已删除旧块）。
+- 阅读屏幕与飞鹰的差异（根因）：
+  1. 飞鹰读屏帧是“文字骨架层”：黑底、灰/绿文字、无原图，480x720，按 9:16 铺满，位置与投屏一致；
+     之前 Lua 用 `shot`（真实截图）发 `scread`，等于把整屏彩色截图当文字层，所以看起来“放大、字体大”。
+     现改为 DEX `screadLayer` 绘制黑底绿字文字层（480x853 for 720x1280）。
+  2. KEZ Console 前端把读屏图 `scale(1.05)`（READ_IMAGE_SCALE=1.05）且对象框 aspect 取图像自然比例（1080/2402），
+     比右边投屏框大 5% 且更高；飞鹰 PictureBox StretchImage 无缩放。Console 属 kez-app 代码，未改（需重建/替换 Console）。
+- 实测：Permissions R Draw 打开系统授权页；volumeGet 9/15、volumeSet 8；micPoll 8592 字节 WAV；screadLayer 480x853 黑底绿字。
+- 模拟器重启后摄像头设备数 0（`Fail to connect to camera service`），DEX 已捕获；重启前 camera 未成功出帧。

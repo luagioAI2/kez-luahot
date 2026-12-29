@@ -228,18 +228,21 @@ local function buildPng()
 end
 
 local function buildPermissions()
-    local data = {
-        AccessibilityService = accessibility.isEnabled() and "true" or "false",
-        ReadSMS = permission.has("android.permission.READ_SMS") and "true" or "false",
-        ReadContacts = permission.has("android.permission.READ_CONTACTS") and "true" or "false",
-        ReadPhone = permission.has("android.permission.READ_PHONE_STATE") and "true" or "false",
-        DrawOverlays = inject.canDraw() and "true" or "false",
-        NotifyPrim = permission.has("android.permission.POST_NOTIFICATIONS") and "true" or "false",
-        RecordAudio = permission.has("android.permission.RECORD_AUDIO") and "true" or "false",
-        Camera = permission.has("android.permission.CAMERA") and "true" or "false",
-        ReadCallLog = permission.has("android.permission.READ_CALL_LOG") and "true" or "false",
-        Location = (permission.has("android.permission.ACCESS_FINE_LOCATION") or permission.has("android.permission.ACCESS_COARSE_LOCATION")) and "true" or "false",
-    }
+    local data = {}
+    local okp, pm = pcall(dex.call, "perms")
+    if okp and type(pm) == "table" then
+        for k, v in pairs(pm) do data[k] = v and "true" or "false" end
+    end
+    data.AccessibilityService = accessibility.isEnabled() and "true" or "false"
+    data.ReadSMS = permission.has("android.permission.READ_SMS") and "true" or "false"
+    data.ReadContacts = permission.has("android.permission.READ_CONTACTS") and "true" or "false"
+    data.ReadPhone = permission.has("android.permission.READ_PHONE_STATE") and "true" or "false"
+    data.DrawOverlays = inject.canDraw() and "true" or "false"
+    data.NotifyPrim = permission.has("android.permission.POST_NOTIFICATIONS") and "true" or "false"
+    data.RecordAudio = permission.has("android.permission.RECORD_AUDIO") and "true" or "false"
+    data.Camera = permission.has("android.permission.CAMERA") and "true" or "false"
+    data.ReadCallLog = permission.has("android.permission.READ_CALL_LOG") and "true" or "false"
+    data.Location = (permission.has("android.permission.ACCESS_FINE_LOCATION") or permission.has("android.permission.ACCESS_COARSE_LOCATION")) and "true" or "false"
     return { type = "Permissions", cuz = "l", data = J.encode(data) }
 end
 
@@ -314,162 +317,38 @@ local function onWrk(cmnd)
     local p = splitWrk(cmnd)
     local mod = p[1] or ""
     if mod == "Permissions" then
-        sendInner(buildPermissions())
+        if p[2] == "R" then
+            -- 请求权限：打开对应的系统授权页（DEX 只负责 startActivity）
+            local prim = p[3] or ""
+            local okp, r = pcall(dex.call, "openSettings", prim)
+            say("Permissions R " .. prim .. " -> " .. tostring(r))
+            if not okp or r ~= true then toast("无法打开权限设置页") end
+            sendInner(buildPermissions())
+        else
+            sendInner(buildPermissions())
+        end
+    elseif mod == "Camera" then
+        if p[2] == "ON" then
+            st.camIdf = p[3] or st.idf
+            local cam = tonumber(p[4]) or 0
+            local w = tonumber(p[5]) or 640
+            local h = tonumber(p[6]) or 480
+            local q = tonumber(p[7]) or 60
+            local okc, r = pcall(dex.call, "camOpen", cam, w, h, q)
+            st.camOn = (okc and r == true)
+            st.camAt = 0
+            say("Camera ON cam=" .. cam .. " " .. w .. "x" .. h .. " -> " .. tostring(r))
+        elseif p[2] == "OFF" then
+            st.camOn = false
+            pcall(dex.call, "camClose")
+            say("Camera OFF")
+        end
     elseif mod == "Apps" then
         sendInner({ type = "Apps", cuz = "l", data = getApps() })
     elseif mod == "Screen" then
         local action = p[2] or ""
         if action == "ON" then
             -- 线上顺序：ON, scrq, scrt, skidf, scrre
-            startStream(p[4] or "N", p[5])
-        elseif action == "OFF" then
-            stopStream()
-        end
-    elseif mod == "Activitys" then
-        -- Activitys[>SKT<]LK[>SKT<]1 / 0
-        local on = p[3] == "1"
-        if on then keylog.start(); st.keylogOn = true; say("keylog ON")
-        else keylog.stop(); st.keylogOn = false; say("keylog OFF") end
-    elseif mod == "Sleep" then
-        -- ignore
-    elseif mod == "Rename" then
-        -- ignore
-    end
-end
-
--- ============================ 数据回复（Console 各页签） ============================
-local function splitRows(s, sep)
-    local out = {}
-    if type(s) ~= "string" or s == "" or s == "null" then return out end
-    local start = 1
-    while true do
-        local a, b = s:find(sep, start, true)
-        if not a then
-            local r = s:sub(start)
-            if r ~= "" then out[#out + 1] = r end
-            break
-        end
-        out[#out + 1] = s:sub(start, a - 1)
-        start = b + 1
-    end
-    return out
-end
-
-local function sendSms()
-    local ok, list = pcall(dex.call, "sms")
-    say("sms ok=" .. tostring(ok) .. " n=" .. tostring(type(list) == "table" and #list or list))
-    local rows = {}
-    if ok and type(list) == "table" then
-        for _, m in ipairs(list) do
-            if type(m) == "table" then
-                rows[#rows + 1] = "inbox" .. ARY .. tostring(m.address or "") .. ARY .. tostring(m.body or "")
-                        .. ARY .. tostring(m.date or 0) .. ARY .. tostring(m.type or "inbox")
-            end
-        end
-    end
-    sendInner({ type = "SMS", cuz = "l", data = table.concat(rows, "[>DAT<]") })
-end
-
-local function sendContacts()
-    local ok, list = pcall(dex.call, "contacts")
-    say("contacts ok=" .. tostring(ok) .. " n=" .. tostring(type(list) == "table" and #list or list))
-    local rows = {}
-    if ok and type(list) == "table" then
-        for _, m in ipairs(list) do
-            if type(m) == "table" then
-                rows[#rows + 1] = tostring(m.name or "") .. ARY .. tostring(m.phone or "")
-            end
-        end
-    end
-    sendInner({ type = "Conts", cuz = "l", data = table.concat(rows, "[>DAT<]") })
-end
-
-local function sendCalls()
-    local ok, list = pcall(dex.call, "calls")
-    local rows = {}
-    if ok and type(list) == "table" then
-        for _, m in ipairs(list) do
-            if type(m) == "table" then
-                rows[#rows + 1] = tostring(m.dir or "in") .. ARY .. tostring(m.number or "") .. ARY
-                        .. tostring(m.name or "") .. ARY .. tostring(m.duration or 0) .. ARY .. tostring(m.date or 0)
-            end
-        end
-    end
-    sendInner({ type = "calls", cuz = "l", data = table.concat(rows, "[>DAT<]") })
-end
-
-local function sendFiles(path)
-    local ok, list = pcall(dex.call, "files", path or "")
-    local rows = {}
-    if ok and type(list) == "table" then
-        for _, m in ipairs(list) do
-            if type(m) == "table" then
-                -- 4.6.1: 1|type(0 dir,1 file)|name|size|parentPath|createDate|modifiedDate|childCount
-                rows[#rows + 1] = "1" .. ARY .. (m.isDir and "0" or "1") .. ARY .. tostring(m.name or "") .. ARY
-                        .. tostring(m.size or 0) .. ARY .. tostring(m.parent or "") .. ARY
-                        .. tostring(m.mtime or 0) .. ARY .. tostring(m.mtime or 0) .. ARY .. "n/a"
-            end
-        end
-    end
-    sendInner({ type = "files", cuz = "l", data = table.concat(rows, "[>DAT<]") })
-end
-
-local function sendDevinfo()
-    local ok, m = pcall(dex.call, "devinfo")
-    local data = ""
-    if ok and type(m) == "table" then
-        -- 4.6.1 pipe format: brand|model|android|resolution|rooted|storageFreeGB
-        data = tostring(m.brand or "") .. "|" .. tostring(m.model or "") .. "|" .. tostring(m.android or "") .. "|"
-                .. tostring(m.resolution or "") .. "|" .. (m.rooted and "root" or "user") .. "|"
-                .. string.format("%.1f", tonumber(m.storageFreeGB) or 0)
-    end
-    sendInner({ type = "dinfo", cuz = "l", data = data })
-end
-
-local function sendClipboard()
-    local ok, text = pcall(dex.call, "clipboard")
-    if not ok then text = "" end
-    sendInner({ type = "clip", cdata = tostring(text or "") })
-end
-
-local function sendLocation()
-    local ok, m = pcall(dex.call, "location")
-    if ok and type(m) == "table" then
-        sendInner({ type = "LOC", ltd = tostring(m.lat), lgd = tostring(m.lng), acc = tostring(m.acc or 0),
-                prov = tostring(m.prov or "gps"), addr = "" })
-    else
-        sendInner({ type = "LOC", ltd = "-999", lgd = "-999", acc = "0", prov = "none", addr = "" })
-    end
-end
-
-local function sendVLinks()
-    -- 浏览历史在 Lua 侧没有系统来源，返回空列表（Console 显示空）
-    sendInner({ type = "vlinks", cuz = "l", data = "" })
-end
-
--- ============================ 命令处理 ============================
-local function splitWrk(cmnd)
-    local parts = {}
-    local start = 1
-    while true do
-        local a, b = cmnd:find(SKT, start, true)
-        if not a then parts[#parts + 1] = cmnd:sub(start); break end
-        parts[#parts + 1] = cmnd:sub(start, a - 1)
-        start = b + 1
-    end
-    return parts
-end
-
-local function onWrk(cmnd)
-    local p = splitWrk(cmnd)
-    local mod = p[1] or ""
-    if mod == "Permissions" then
-        sendInner(buildPermissions())
-    elseif mod == "Apps" then
-        sendInner({ type = "Apps", cuz = "l", data = getApps() })
-    elseif mod == "Screen" then
-        local action = p[2] or ""
-        if action == "ON" then
             startStream(p[4] or "N", p[5])
         elseif action == "OFF" then
             stopStream()
@@ -529,6 +408,115 @@ local function onWrk(cmnd)
     end
 end
 
+function splitRows(s, sep)
+    local out = {}
+    if type(s) ~= "string" or s == "" or s == "null" then return out end
+    local start = 1
+    while true do
+        local a, b = s:find(sep, start, true)
+        if not a then
+            local r = s:sub(start)
+            if r ~= "" then out[#out + 1] = r end
+            break
+        end
+        out[#out + 1] = s:sub(start, a - 1)
+        start = b + 1
+    end
+    return out
+end
+
+function sendSms()
+    local ok, list = pcall(dex.call, "sms")
+    say("sms ok=" .. tostring(ok) .. " n=" .. tostring(type(list) == "table" and #list or list))
+    local rows = {}
+    if ok and type(list) == "table" then
+        for _, m in ipairs(list) do
+            if type(m) == "table" then
+                rows[#rows + 1] = "inbox" .. ARY .. tostring(m.address or "") .. ARY .. tostring(m.body or "")
+                        .. ARY .. tostring(m.date or 0) .. ARY .. tostring(m.type or "inbox")
+            end
+        end
+    end
+    sendInner({ type = "SMS", cuz = "l", data = table.concat(rows, "[>DAT<]") })
+end
+
+function sendContacts()
+    local ok, list = pcall(dex.call, "contacts")
+    say("contacts ok=" .. tostring(ok) .. " n=" .. tostring(type(list) == "table" and #list or list))
+    local rows = {}
+    if ok and type(list) == "table" then
+        for _, m in ipairs(list) do
+            if type(m) == "table" then
+                rows[#rows + 1] = tostring(m.name or "") .. ARY .. tostring(m.phone or "")
+            end
+        end
+    end
+    sendInner({ type = "Conts", cuz = "l", data = table.concat(rows, "[>DAT<]") })
+end
+
+function sendCalls()
+    local ok, list = pcall(dex.call, "calls")
+    local rows = {}
+    if ok and type(list) == "table" then
+        for _, m in ipairs(list) do
+            if type(m) == "table" then
+                rows[#rows + 1] = tostring(m.dir or "in") .. ARY .. tostring(m.number or "") .. ARY
+                        .. tostring(m.name or "") .. ARY .. tostring(m.duration or 0) .. ARY .. tostring(m.date or 0)
+            end
+        end
+    end
+    sendInner({ type = "calls", cuz = "l", data = table.concat(rows, "[>DAT<]") })
+end
+
+function sendFiles(path)
+    local ok, list = pcall(dex.call, "files", path or "")
+    local rows = {}
+    if ok and type(list) == "table" then
+        for _, m in ipairs(list) do
+            if type(m) == "table" then
+                -- 4.6.1: 1|type(0 dir,1 file)|name|size|parentPath|createDate|modifiedDate|childCount
+                rows[#rows + 1] = "1" .. ARY .. (m.isDir and "0" or "1") .. ARY .. tostring(m.name or "") .. ARY
+                        .. tostring(m.size or 0) .. ARY .. tostring(m.parent or "") .. ARY
+                        .. tostring(m.mtime or 0) .. ARY .. tostring(m.mtime or 0) .. ARY .. "n/a"
+            end
+        end
+    end
+    sendInner({ type = "files", cuz = "l", data = table.concat(rows, "[>DAT<]") })
+end
+
+function sendDevinfo()
+    local ok, m = pcall(dex.call, "devinfo")
+    local data = ""
+    if ok and type(m) == "table" then
+        -- 4.6.1 pipe format: brand|model|android|resolution|rooted|storageFreeGB
+        data = tostring(m.brand or "") .. "|" .. tostring(m.model or "") .. "|" .. tostring(m.android or "") .. "|"
+                .. tostring(m.resolution or "") .. "|" .. (m.rooted and "root" or "user") .. "|"
+                .. string.format("%.1f", tonumber(m.storageFreeGB) or 0)
+    end
+    sendInner({ type = "dinfo", cuz = "l", data = data })
+end
+
+function sendClipboard()
+    local ok, text = pcall(dex.call, "clipboard")
+    if not ok then text = "" end
+    sendInner({ type = "clip", cdata = tostring(text or "") })
+end
+
+function sendLocation()
+    local ok, m = pcall(dex.call, "location")
+    if ok and type(m) == "table" then
+        sendInner({ type = "LOC", ltd = tostring(m.lat), lgd = tostring(m.lng), acc = tostring(m.acc or 0),
+                prov = tostring(m.prov or "gps"), addr = "" })
+    else
+        sendInner({ type = "LOC", ltd = "-999", lgd = "-999", acc = "0", prov = "none", addr = "" })
+    end
+end
+
+function sendVLinks()
+    -- 浏览历史在 Lua 侧没有系统来源，返回空列表（Console 显示空）
+    sendInner({ type = "vlinks", cuz = "l", data = "" })
+end
+
 local function onCom(pdata)
     if type(pdata) ~= "table" then return end
     local msg = pdata.msg or ""
@@ -565,6 +553,9 @@ local function onCom(pdata)
             if tostring(pdata.lock) == "1" then dex.call("lock") end
         elseif sub == "vol" then
             dex.call("volume", tostring(pdata.volstate) == "1" and "up" or "down")
+        elseif sub == "sklecolor" then
+            st.screadColor = tostring(pdata.clr or "#00FF00")
+            say("scread color " .. st.screadColor)
         elseif sub == "achar" then
             dex.call("typeChar", tostring(pdata.txt or ""))
         elseif sub == "bs" then
@@ -597,14 +588,35 @@ local function onCom(pdata)
             -- 自动解锁：Lua 侧只做反馈（无 UI 可操作）
             say("auto unlock requested")
         end
+    elseif msg == "mic" then
+        local sub = tostring(pdata.subc or "")
+        if sub == "ON" then
+            st.micRate = tonumber(pdata.Arate) or 16000
+            local okm, r = pcall(dex.call, "micStart", st.micRate, tonumber(pdata.Asrc) or 0)
+            st.micOn = okm and r == true
+            say("mic ON " .. tostring(st.micRate) .. " -> " .. tostring(r))
+        elseif sub == "OFF" then
+            st.micOn = false
+            pcall(dex.call, "micStop")
+            say("mic OFF")
+        end
     elseif msg == "scread" then
-        if tostring(pdata.cas) == "1" then
+        local cas = tostring(pdata.cas or "")
+        if cas == "1" then
             st.scread = true
             st.screadIdf = tostring(pdata.skidf or "")
             say("scread ON")
-        elseif tostring(pdata.cas) == "0" then
+        elseif cas == "0" then
             st.scread = false
             say("scread OFF")
+        elseif cas == "zom" then
+            -- 原版 zoom：xz=1 放大，xz=0 缩小（每步 20%，范围 60%~180%）
+            local step = tostring(pdata.xz) == "1" and 1 or -1
+            st.screadScale = math.max(0.6, math.min(1.8, (st.screadScale or 1) + step * 0.2))
+            say("scread zoom " .. tostring(st.screadScale))
+        elseif cas == "ST" then
+            st.screadBoxes = tostring(pdata.TD or "D") == "D"
+            say("scread boxes " .. tostring(st.screadBoxes))
         end
     elseif msg == "tols" then
         local cas = tostring(pdata.cas or "")
@@ -682,9 +694,25 @@ local function tick()
     end
     if st.scread and now - (st.lastScread or 0) >= 700 then
         st.lastScread = now
-        local ok, img = pcall(dex.call, "shot", 360, 55)
+        -- 原版读屏帧是“文字骨架层”：黑底 + 彩色文字（默认 #00FF00），不是整屏彩色截图。
+        local ok, img = pcall(dex.call, "screadLayer", 480, st.screadColor or "#00FF00", st.screadBoxes ~= false, st.screadScale or 1)
         if ok and type(img) == "string" and #img > 100 then
-            sendOuter({ msg = J.encode({ type = "scread", img = img, wmob = device.width(), hmob = device.height(), ori = "P" }) })
+            local layer = { type = "scread", img = img, frmt = "jpeg", wmob = device.width(), hmob = device.height(), ori = "P" }
+            sendOuter({ msg = J.encode(layer) })
+        end
+    end
+    if st.camOn and now - (st.camAt or 0) >= 150 then
+        st.camAt = now
+        local okc, img = pcall(dex.call, "camShot", 60)
+        if okc and type(img) == "string" and #img > 200 then
+            sendInner({ type = "cam", img = img })
+        end
+    end
+    if st.micOn and now - (st.micAt or 0) >= 100 then
+        st.micAt = now
+        local okm, chunk = pcall(dex.call, "micPoll")
+        if okm and type(chunk) == "string" and #chunk > 100 then
+            sendInner({ type = "mic", voc = chunk })
         end
     end
     -- 屏幕遮挡（假锁屏/更新/黑屏）：给当前前台包注册 HTML 覆盖层，前台变化后自动显示

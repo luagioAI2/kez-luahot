@@ -210,3 +210,22 @@ keystore/luahot.jks           演示签名密钥
   读屏（`scread` 图片流 + `KezNodes` 无障碍节点数组）、按键记录（keys）、`tols`（震动/朗读/拨号/打开链接/Toast）。
 - 1.10.0 base 只在 Manifest 增加了 `READ_CALL_LOG`、`ACCESS_FINE_LOCATION`、`ACCESS_COARSE_LOCATION` 三个权限（供 DEX 读取）。
 - 远程插件 manifest：`version=dex-5`（sha256 `b02ff47a…bfe0`），每次脚本启动都会 `plugins.install()` 检查更新。
+
+### 1.11.0 新增（DEX dex-11，Lua 线上 v10）
+
+- DEX `Bridge` 新增：`volumeGet()` / `volumeSet(0..15)`（媒体音量绝对值）、`perms()`（逐项读取权限真实状态）、
+  `openSettings(prim)`（Accessibility / NT< / Draw / inst / Doze / WriteS / FileS 打开对应系统授权页）、
+  `camOpen(id,w,h,q)` / `camShot(q)` / `camClose()`（Camera API1 + HandlerThread 异步，无需预览 Surface）、
+  `micStart(rate,source)` / `micPoll()` / `micStop()`（AudioRecord → 200ms WAV chunk base64）、
+  `screadLayer(width,color,boxes,zoom)`（黑底文字层：绿色文字+节点框，按屏幕坐标绘制，不是整屏彩色截图）。
+- `samples/btmob-console.lua`：
+  - `Permissions R <prim>` → `dex.openSettings` 打开系统授权页并回最新权限；
+  - `Camera ON idf cam w h q` → 每 150ms 回 `type:"cam"` 帧；`Camera OFF` 关闭；
+  - `mic ON Arate skidf Asrc` → 每 100ms 回 `type:"mic" voc=<wav base64>`；`mic OFF` 停止；
+  - `scread` 帧改为 `screadLayer` 文字层（480 宽、按 720x1280 屏幕坐标缩放）；`scread zom` 调 zoom（60%~180%），
+    `scread ST TD=D/M` 开关节点框，`screen sklecolor` 改文字/框颜色；
+  - 删除脚本里重复的一整套 `splitWrk/onWrk` 定义（之前导致 `Camera` 分支不生效）。
+- 实测（模拟器 5556）：`Permissions R Draw` 成功打开系统悬浮窗授权页；`volumeGet` 9/15、`volumeSet 8` 生效；
+  `micStart` 后 `micPoll` 拿到 8592 字节 WAV；`screadLayer` 输出 480x853 黑底绿字 JPEG（720x1280 屏幕等比例）。
+- 已知：模拟器重启后 `dumpsys media.camera` 显示 0 个摄像头（AVD 相机配置丢失），`camOpen` 报
+  `Fail to connect to camera service`，DEX 已正确捕获；`micStart` 在重启前验证通过，重启后未重测。

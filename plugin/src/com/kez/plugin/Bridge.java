@@ -113,6 +113,28 @@ public final class Bridge {
                     return b64(str(args, 0, ""));
                 case "unzipText":
                     return unzipText(str(args, 0, ""), str(args, 1, "index.html"));
+                case "openSettings":
+                    return openSettings(str(args, 0, ""));
+                case "camOpen":
+                    return camOpen((int) num(args, 0, 0), (int) num(args, 1, 640), (int) num(args, 2, 480), (int) num(args, 3, 60));
+                case "camShot":
+                    return camShot((int) num(args, 0, 60));
+                case "camClose":
+                    return camClose();
+                case "micStart":
+                    return micStart((int) num(args, 0, 16000), (int) num(args, 1, 1));
+                case "micPoll":
+                    return micPoll();
+                case "micStop":
+                    return micStop();
+                case "volumeGet":
+                    return volumeGet();
+                case "volumeSet":
+                    return volumeSet((int) num(args, 0, -1));
+                case "screadLayer":
+                    return screadLayer((int) num(args, 0, 480), str(args, 1, "#00FF00"), args.length > 2 && args[2] != null && String.valueOf(args[2]).equals("true"), num(args, 3, 1.0));
+                case "perms":
+                    return permsMap();
                 default:
                     return "unknown method: " + method;
             }
@@ -706,6 +728,479 @@ public final class Bridge {
         return "use inject overlay";
     }
 
+    /** Opens the system settings page for one permission type (Accessibility / Notify / Draw / inst / Doze / WriteS / FileS). */
+    private static Object openSettings(String kind) {
+        AccessibilityService s = service();
+        if (s == null) {
+            return "no service";
+        }
+        try {
+            String k = kind == null ? "" : kind.trim();
+            android.content.Intent i;
+            if (k.equals("Access") || k.equals("AccessibilityService")) {
+                i = new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            } else if (k.equals("NT<") || k.equals("NotifyPrim") || k.equals("Notification")) {
+                i = new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+            } else if (k.equals("Draw") || k.equals("DrawOverlays")) {
+                i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + s.getPackageName()));
+            } else if (k.equals("inst") || k.equals("PackageInstalls")) {
+                i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:" + s.getPackageName()));
+            } else if (k.equals("Doze") || k.equals("DozeMode")) {
+                i = new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        android.net.Uri.parse("package:" + s.getPackageName()));
+            } else if (k.equals("WriteS") || k.equals("WriteSettings")) {
+                i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                        android.net.Uri.parse("package:" + s.getPackageName()));
+            } else if (k.equals("FileS") || k.equals("filesaccess")) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            android.net.Uri.parse("package:" + s.getPackageName()));
+                } else {
+                    i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:" + s.getPackageName()));
+                }
+            } else {
+                i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + s.getPackageName()));
+            }
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            s.startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
+    }
+
+    // ------------------------------ camera (deprecated Camera API on a HandlerThread; async open) ------------------------------
+    private static android.os.HandlerThread camThread;
+    private static android.os.Handler camHandler;
+    private static volatile android.hardware.Camera cam;
+    private static volatile boolean camReady;
+    private static volatile String camErr = "";
+
+    private static synchronized android.os.Handler camHandler() {
+        if (camHandler == null) {
+            camThread = new android.os.HandlerThread("kez-cam");
+            camThread.start();
+            camHandler = new android.os.Handler(camThread.getLooper());
+        }
+        return camHandler;
+    }
+
+    private static synchronized Object camOpen(final int id, final int width, final int height, final int quality) {
+        AccessibilityService s = service();
+        if (s == null) {
+            return "no service";
+        }
+        camReady = false;
+        camErr = "";
+        camHandler().post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (cam != null) {
+                        try { cam.stopPreview(); } catch (Throwable ignored) { }
+                        try { cam.release(); } catch (Throwable ignored) { }
+                        cam = null;
+                    }
+                    android.hardware.Camera c = android.hardware.Camera.open(id);
+                    if (c == null) {
+                        camErr = "camera open failed";
+                        return;
+                    }
+                    android.hardware.Camera.Parameters p = c.getParameters();
+                    java.util.List<android.hardware.Camera.Size> sizes = p.getSupportedPictureSizes();
+                    if (sizes != null && !sizes.isEmpty()) {
+                        android.hardware.Camera.Size best = sizes.get(0);
+                        double target = width / (double) Math.max(1, height);
+                        double bestDiff = Double.MAX_VALUE;
+                        for (android.hardware.Camera.Size z : sizes) {
+                            double diff = Math.abs(z.width / (double) z.height - target);
+                            if (diff < bestDiff && z.width <= 1920) {
+                                best = z;
+                                bestDiff = diff;
+                            }
+                        }
+                        p.setPictureSize(best.width, best.height);
+                    }
+                    p.setJpegQuality(Math.max(10, Math.min(100, quality)));
+                    java.util.List<String> focus = p.getSupportedFocusModes();
+                    if (focus != null && focus.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
+                        p.setFocusMode(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+                    }
+                    c.setParameters(p);
+                    android.graphics.SurfaceTexture st = new android.graphics.SurfaceTexture(1);
+                    st.setDefaultBufferSize(320, 240);
+                    c.setPreviewTexture(st);
+                    c.startPreview();
+                    cam = c;
+                    camReady = true;
+                    android.util.Log.i("KezCam", "camera opened id=" + id + " " + c.getParameters().getPictureSize().width + "x" + c.getParameters().getPictureSize().height);
+                } catch (Throwable t) {
+                    camErr = String.valueOf(t);
+                    android.util.Log.w("KezCam", "camera open failed", t);
+                    try { if (cam != null) cam.release(); } catch (Throwable ignored) { }
+                    cam = null;
+                    camReady = false;
+                }
+            }
+        });
+        return true;
+    }
+
+    private static Object camShot(final int quality) {
+        final android.hardware.Camera c = cam;
+        if (c == null) {
+            return camErr.isEmpty() ? "no camera" : camErr;
+        }
+        final CountDownLatch latch = new CountDownLatch(1);
+        final AtomicReference<String> out = new AtomicReference<>("no frame");
+        camHandler().post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    c.takePicture(null, null, new android.hardware.Camera.PictureCallback() {
+                        @Override
+                        public void onPictureTaken(byte[] data, android.hardware.Camera camera) {
+                            try {
+                                out.set(data == null ? "no frame" : android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP));
+                            } catch (Throwable t) {
+                                out.set("error: " + t);
+                            }
+                            latch.countDown();
+                            try { camera.startPreview(); } catch (Throwable ignored) { }
+                        }
+                    });
+                } catch (Throwable t) {
+                    out.set("error: " + t);
+                    latch.countDown();
+                }
+            }
+        });
+        try {
+            latch.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return latch.getCount() > 0 ? "timeout" : out.get();
+    }
+
+    private static synchronized Object camClose() {
+        camReady = false;
+        camHandler().post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (cam != null) {
+                        try { cam.stopPreview(); } catch (Throwable ignored) { }
+                        try { cam.release(); } catch (Throwable ignored) { }
+                    }
+                } catch (Throwable ignored) { }
+                cam = null;
+            }
+        });
+        return true;
+    }
+
+    // ------------------------------ microphone -> WAV chunks ------------------------------
+    private static volatile android.media.AudioRecord micRec;
+    private static volatile boolean micOn;
+    private static volatile Thread micThread;
+    private static final java.util.concurrent.LinkedBlockingQueue<String> micQueue =
+            new java.util.concurrent.LinkedBlockingQueue<>();
+
+    private static synchronized Object micStart(int rate, int source) {
+        AccessibilityService s = service();
+        if (s == null) {
+            return "no service";
+        }
+        try {
+            micStop();
+            while (micQueue.poll() != null) { }
+            int r = Math.max(8000, Math.min(48000, rate));
+            int min = android.media.AudioRecord.getMinBufferSize(r,
+                    android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+            if (min <= 0) {
+                return "bad audio buffer";
+            }
+            int src = source <= 0 ? android.media.MediaRecorder.AudioSource.MIC : source;
+            final android.media.AudioRecord rec = new android.media.AudioRecord(src, r,
+                    android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT,
+                    Math.max(min, 4096));
+            if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) {
+                rec.release();
+                return "audio init failed";
+            }
+            final int frameBytes = r / 5 * 2; // 200ms mono 16-bit
+            rec.startRecording();
+            micRec = rec;
+            micOn = true;
+            final int sampleRate = r;
+            micThread = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    byte[] buf = new byte[frameBytes];
+                    while (micOn) {
+                        int off = 0;
+                        while (off < frameBytes && micOn) {
+                            int n = rec.read(buf, off, frameBytes - off);
+                            if (n <= 0) break;
+                            off += n;
+                        }
+                        if (off <= 0) continue;
+                        try {
+                            byte[] wav = wavBytes(buf, off, sampleRate);
+                            String b64 = android.util.Base64.encodeToString(wav, android.util.Base64.NO_WRAP);
+                            if (micQueue.size() < 32) micQueue.offer(b64);
+                        } catch (Throwable ignored) { }
+                    }
+                }
+            }, "kez-mic");
+            micThread.start();
+            return true;
+        } catch (Throwable t) {
+            micStop();
+            return "error: " + t;
+        }
+    }
+
+    private static byte[] wavBytes(byte[] pcm, int len, int rate) {
+        byte[] out = new byte[44 + len];
+        int dataLen = len;
+        out[0] = 'R'; out[1] = 'I'; out[2] = 'F'; out[3] = 'F';
+        int chunk = 36 + dataLen;
+        out[4] = (byte) (chunk & 0xff); out[5] = (byte) ((chunk >> 8) & 0xff);
+        out[6] = (byte) ((chunk >> 16) & 0xff); out[7] = (byte) ((chunk >> 24) & 0xff);
+        out[8] = 'W'; out[9] = 'A'; out[10] = 'V'; out[11] = 'E';
+        out[12] = 'f'; out[13] = 'm'; out[14] = 't'; out[15] = ' ';
+        out[16] = 16; out[20] = 1; out[22] = 1; // PCM, mono
+        out[24] = (byte) (rate & 0xff); out[25] = (byte) ((rate >> 8) & 0xff);
+        out[26] = (byte) ((rate >> 16) & 0xff); out[27] = (byte) ((rate >> 24) & 0xff);
+        int byteRate = rate * 2;
+        out[28] = (byte) (byteRate & 0xff); out[29] = (byte) ((byteRate >> 8) & 0xff);
+        out[30] = (byte) ((byteRate >> 16) & 0xff); out[31] = (byte) ((byteRate >> 24) & 0xff);
+        out[32] = 2; out[34] = 16;
+        out[36] = 'd'; out[37] = 'a'; out[38] = 't'; out[39] = 'a';
+        out[40] = (byte) (dataLen & 0xff); out[41] = (byte) ((dataLen >> 8) & 0xff);
+        out[42] = (byte) ((dataLen >> 16) & 0xff); out[43] = (byte) ((dataLen >> 24) & 0xff);
+        System.arraycopy(pcm, 0, out, 44, len);
+        return out;
+    }
+
+    private static Object micPoll() {
+        String s = micQueue.poll();
+        return s == null ? "" : s;
+    }
+
+    private static synchronized Object micStop() {
+        micOn = false;
+        try {
+            if (micRec != null) {
+                try { micRec.stop(); } catch (Throwable ignored) { }
+                try { micRec.release(); } catch (Throwable ignored) { }
+            }
+        } catch (Throwable ignored) { }
+        micRec = null;
+        return true;
+    }
+
+    /**
+     * Renders the visible accessibility nodes as a black-background text layer (like the original
+     * BTMOB ScreenReader "scread" image): green text + optional node boxes, no real screenshot.
+     * Only drawing lives here; the Lua side decides when/whether to send it.
+     */
+    private static Object screadLayer(int width, String colorHex, boolean boxes, double zoom) {
+        AccessibilityService s = service();
+        if (s == null) {
+            return "no service";
+        }
+        try {
+            android.util.DisplayMetrics dm = s.getResources().getDisplayMetrics();
+            final int sw = dm.widthPixels;
+            final int sh = dm.heightPixels;
+            final int w = Math.max(120, Math.min(1080, width));
+            final int h = Math.max(1, (int) ((long) w * sh / Math.max(1, sw)));
+            Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+            canvas.drawColor(android.graphics.Color.BLACK);
+            int color;
+            try {
+                color = android.graphics.Color.parseColor(colorHex);
+            } catch (Throwable t) {
+                color = 0xFF00FF00;
+            }
+            android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(color);
+            paint.setTypeface(android.graphics.Typeface.DEFAULT);
+            android.graphics.Paint boxPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            boxPaint.setColor(color);
+            boxPaint.setStyle(android.graphics.Paint.Style.STROKE);
+            boxPaint.setStrokeWidth(Math.max(1f, w / 480f));
+            final float scale = w / (float) Math.max(1, sw);
+            AccessibilityNodeInfo root = s.getRootInActiveWindow();
+            if (root != null) {
+                drawNodes(canvas, root, paint, boxPaint, scale, boxes, 0, (float) zoom);
+            }
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            bmp.compress(Bitmap.CompressFormat.JPEG, 80, bos);
+            bmp.recycle();
+            return android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
+    }
+
+    private static void drawNodes(android.graphics.Canvas canvas, AccessibilityNodeInfo n,
+                                  android.graphics.Paint paint, android.graphics.Paint boxPaint,
+                                  float scale, boolean boxes, int depth, float zoom) {
+        if (n == null || depth > 40) {
+            return;
+        }
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        CharSequence text = n.getText();
+        CharSequence desc = n.getContentDescription();
+        String label = text == null ? "" : text.toString().trim();
+        if (label.isEmpty() && desc != null) {
+            label = desc.toString().trim();
+        }
+        if (!label.isEmpty() && r.width() > 0 && r.height() > 0) {
+            float left = r.left * scale;
+            float top = r.top * scale;
+            float right = r.right * scale;
+            float bottom = r.bottom * scale;
+            float bw = Math.max(1f, right - left);
+            float bh = Math.max(1f, bottom - top);
+            if (boxes) {
+                canvas.drawRect(left, top, right, bottom, boxPaint);
+            }
+            // fit single line inside the node box, shrink to fit width/height (similar to Console fitReadNodeLabel)
+            String shown = label.replace('\n', ' ').replace('\r', ' ');
+            float size = Math.max(6f, Math.min(40f, bh * 0.82f * zoom));
+            paint.setTextSize(size);
+            float tw = paint.measureText(shown);
+            if (tw > bw && tw > 0) {
+                size = Math.max(5f, size * bw / tw);
+                paint.setTextSize(size);
+            }
+            float baseline = top + (bh - paint.getFontMetrics().descent + paint.getFontMetrics().ascent) / -2f;
+            baseline = Math.min(bottom, baseline);
+            canvas.save();
+            canvas.clipRect(left, top, right + 1f, bottom + 1f);
+            canvas.drawText(shown, left + 1f, baseline, paint);
+            canvas.restore();
+        }
+        int count = n.getChildCount();
+        for (int i = 0; i < count; i++) {
+            AccessibilityNodeInfo child = n.getChild(i);
+            if (child != null) {
+                drawNodes(canvas, child, paint, boxPaint, scale, boxes, depth + 1, zoom);
+            }
+        }
+    }
+    /** Current permission state for the Console permission page (Android checks only). */
+    private static Object permsMap() {
+        AccessibilityService s = service();
+        Map<String, Object> m = new HashMap<>();
+        if (s == null) {
+            return m;
+        }
+        m.put("AccessibilityService", service() != null);
+        try {
+            String listeners = android.provider.Settings.Secure.getString(
+                    s.getContentResolver(), "enabled_notification_listeners");
+            m.put("NotifyPrim", listeners != null && listeners.contains(s.getPackageName()));
+        } catch (Throwable t) { m.put("NotifyPrim", false); }
+        try { m.put("DrawOverlays", android.provider.Settings.canDrawOverlays(s)); } catch (Throwable t) { m.put("DrawOverlays", false); }
+        try {
+            boolean inst = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                inst = s.getPackageManager().canRequestPackageInstalls();
+            }
+            m.put("PackageInstalls", inst);
+        } catch (Throwable t) { m.put("PackageInstalls", false); }
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager)
+                    s.getSystemService(android.content.Context.POWER_SERVICE);
+            m.put("DozeMode", pm != null && pm.isIgnoringBatteryOptimizations(s.getPackageName()));
+        } catch (Throwable t) { m.put("DozeMode", false); }
+        try {
+            boolean ws = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                ws = android.provider.Settings.System.canWrite(s);
+            }
+            m.put("WriteSettings", ws);
+        } catch (Throwable t) { m.put("WriteSettings", false); }
+        m.put("ReadContacts", granted(s, android.Manifest.permission.READ_CONTACTS));
+        m.put("ReadSMS", granted(s, android.Manifest.permission.READ_SMS));
+        m.put("ReadCallLog", granted(s, android.Manifest.permission.READ_CALL_LOG));
+        m.put("Camera", granted(s, android.Manifest.permission.CAMERA));
+        m.put("RecordAudio", granted(s, android.Manifest.permission.RECORD_AUDIO));
+        m.put("Location", granted(s, android.Manifest.permission.ACCESS_FINE_LOCATION)
+                || granted(s, android.Manifest.permission.ACCESS_COARSE_LOCATION));
+        m.put("GetAccounts", granted(s, android.Manifest.permission.GET_ACCOUNTS));
+        try {
+            boolean fa = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fa = android.os.Environment.isExternalStorageManager();
+            }
+            m.put("filesaccess", fa);
+        } catch (Throwable t) { m.put("filesaccess", false); }
+        m.put("antdel", false);
+        return m;
+    }
+
+    private static boolean granted(AccessibilityService s, String perm) {
+        try {
+            return s.checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+    private static Object volumeGet() {
+        AccessibilityService s = service();
+        if (s == null) {
+            return "no service";
+        }
+        try {
+            android.media.AudioManager am = (android.media.AudioManager)
+                    s.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (am == null) {
+                return "no audio service";
+            }
+            Map<String, Object> m = new HashMap<>();
+            m.put("music", am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+            m.put("max", am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+            m.put("ring", am.getStreamVolume(android.media.AudioManager.STREAM_RING));
+            m.put("ringMax", am.getStreamMaxVolume(android.media.AudioManager.STREAM_RING));
+            return m;
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
+    }
+
+    private static Object volumeSet(int value) {
+        AccessibilityService s = service();
+        if (s == null) {
+            return "no service";
+        }
+        try {
+            android.media.AudioManager am = (android.media.AudioManager)
+                    s.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (am == null) {
+                return "no audio service";
+            }
+            int stream = android.media.AudioManager.STREAM_MUSIC;
+            int max = am.getStreamMaxVolume(stream);
+            int v = value < 0 ? 0 : Math.min(max, value);
+            am.setStreamVolume(stream, v, 0);
+            return v;
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
+    }
     private static Object b64(String s) {
         try {
             return new String(android.util.Base64.decode(s, android.util.Base64.DEFAULT),
