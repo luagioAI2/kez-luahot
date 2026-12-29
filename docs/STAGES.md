@@ -316,3 +316,5 @@ Android 14 ģ���� 5556 ʵ�⣺
   原 `terminal.exec`（trm）也返回 `terminal-ok`。这是 app UID shell，不是 host adb/root；5.1.2 的 V5Adb 另行未动。
 - 产物：`plugin/apk/plugin-dex-14.apk`（sha256 d5a6014dfef3bf83e1ff49d537199dbaccc2ba8b1a98962f5c745d5c403c793e，29075 bytes），
   远程 `/yaarsa/kez-plugin.json` → dex-14；Lua 线上 v12（sha256 7f84f00e31c0a8a2dc0bb50e6da5c38d4689f612a00552c41bed490a1ed4127e，33957 bytes）。
+
+- ADB 控制台实测（Console 0.5.4，5556）：未绑定时显示 ADB 未连接/桥接模式；绑定 emulator-5556 后显示 ADB 已连接（ADB 直连模式），应用列表/App详情（pm path、uid:10084）/运行中App（2）/管理员状态（已激活 1 个）/无障碍状态（已开启）/uiautomator 阅读器节点均正常；置灰按钮变可用。未绑定回退的 adb.shell 走 trm→DEX sh 也已验证。详见 docs/FINDINGS-1.12.md。
