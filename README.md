@@ -229,3 +229,16 @@ keystore/luahot.jks           演示签名密钥
   `micStart` 后 `micPoll` 拿到 8592 字节 WAV；`screadLayer` 输出 480x853 黑底绿字 JPEG（720x1280 屏幕等比例）。
 - 已知：模拟器重启后 `dumpsys media.camera` 显示 0 个摄像头（AVD 相机配置丢失），`camOpen` 报
   `Fail to connect to camera service`，DEX 已正确捕获；`micStart` 在重启前验证通过，重启后未重测。
+
+### 1.12.0 新增（DEX dex-14，Lua 线上 v12）
+
+- **远程 ADB 终端真执行**：DEX `Bridge.sh(script, timeoutMs)` 用 `/system/bin/sh -c` 以 app UID
+  （非 root/shell）执行脚本，stdout+stderr 合并，返回 `{out, code, timedOut}`。
+  Lua `trm cas:"e"` 调 `dex.call("sh")` 后把输出按 3000 字节分块回 `type:"trm", case:"r", extra`；
+  脚本 `exit N` 时用 DEX 退出码补 `__KEZ_..._END__:N`。Console「终端」(`terminal.exec`) 与
+  `adb.shell` 现在能拿到真实输出和 exitCode（实测 uid=10084、exit 3）。
+- **设备 ID 持久化**：DEX `stableId()` 把首次的 ANDROID_ID 存入 App 私有 SharedPreferences
+  `luahot_identity` 并固定返回；Lua `PID = "luahot-" .. stableId`。解决重装/换签名/克隆后
+  ANDROID_ID 变化导致 Console 里“多出另一台 LuaHot、设备名一直在变”的问题。
+- 产物：`plugin/apk/plugin-dex-14.apk`（29075 bytes，sha256 `d5a6014d…c793e`），
+  远程插件 manifest `version=dex-14`；Lua 线上 v12（33957 bytes，sha256 `7f84f00e…4127e`）。

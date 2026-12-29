@@ -15,7 +15,14 @@
 
 local SERVER = "http://15.168.186.36"
 local EMAIL = "test01@gmail.com"       -- 取 80541 Conf 的账号（明文，服务器负责加密）
-local PID = "luahot-" .. tostring(device.id())   -- 设备 ID（Console 里的 mobId），ANDROID_ID 派生
+-- 设备 ID（Console 的 mobId）：优先用 DEX 存在 App 私有 SharedPreferences 里的持久随机 ID，
+-- 这样重装/换签名/克隆后 ANDROID_ID 变了，设备也不会在 Console 里“变成另一台”。
+local stableId = ""
+do
+    local ok, v = pcall(dex.call, "stableId")
+    if ok and type(v) == "string" and #v >= 8 then stableId = v end
+end
+local PID = "luahot-" .. (stableId ~= "" and stableId or tostring(device.id()))
 local CONK = "luahot"                  -- 连接口令（原版是账号密码；兼容层不校验）
 
 local SKT = "[>SKT<]"
@@ -643,9 +650,34 @@ local function onCom(pdata)
             local script = ""
             local ok, s = pcall(dex.call, "b64", tostring(pdata.extrs or ""))
             if ok and type(s) == "string" then script = s end
-            st.trm = script
-            st.trmAt = device.now()
-            say("trm exec " .. tostring(script):sub(1, 80))
+            -- 远程 ADB 终端（Console adb.shell）：以 app UID 执行脚本，原样回传输出。
+            -- 执行器在 DEX（/system/bin/sh -c），这里只做分块回包；单线程 Lua 执行期间暂停心跳。
+            local okr, r = pcall(dex.call, "sh", script, 15000)
+            local out = ""
+            local code = -1
+            if okr and type(r) == "table" then
+                out = tostring(r.out or "")
+                code = tonumber(r.code) or -1
+            else
+                out = "ERROR: " .. tostring(r)
+            end
+            -- 脚本里有 `exit N` 时 shell 不会执行 Console 追加的 end marker 行；
+            -- 用 DEX 拿到的真实退出码补上 end marker，避免 Console 等到超时。
+            local beginM = string.match(out, "__KEZ_[0-9a-f]+_BEGIN__")
+            if beginM and not string.find(out, "__KEZ_[0-9a-f]+_END__", 1, false) then
+                local endM = string.gsub(beginM, "_BEGIN__$", "_END__")
+                out = out .. "\n" .. endM .. ":" .. tostring(code)
+            end
+            say("trm exec rc=" .. tostring(okr and type(r) == "table" and r.code or "?") .. " bytes=" .. #out)
+            local pos = 1
+            while pos <= #out do
+                local chunk = out:sub(pos, pos + 2999)
+                sendInner({ type = "trm", case = "r", extra = chunk })
+                pos = pos + 3000
+            end
+            if #out == 0 then
+                sendInner({ type = "trm", case = "r", extra = "" })
+            end
         elseif cas == "c" then
             st.trm = nil
         end

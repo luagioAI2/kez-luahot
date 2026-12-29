@@ -291,3 +291,28 @@ Android 14 ģ���� 5556 ʵ�⣺
      ���ұ�Ͷ����� 5% �Ҹ��ߣ���ӥ PictureBox StretchImage �����š�Console �� kez-app ���룬δ�ģ����ؽ�/�滻 Console����
 - ʵ�⣺Permissions R Draw ��ϵͳ��Ȩҳ��volumeGet 9/15��volumeSet 8��micPoll 8592 �ֽ� WAV��screadLayer 480x853 �ڵ����֡�
 - ģ��������������ͷ�豸�� 0��`Fail to connect to camera service`����DEX �Ѳ�������ǰ camera δ�ɹ���֡��
+
+
+## 阶段 1.12 — 远程 ADB 终端（trm 真执行）+ 设备 ID 持久化（DEX dex-14，Lua 线上 v12）
+
+- 问题 1：Console 出现两条 LuaHot 客户端 `luahot-22710c4c866382ff`（LuaHot 82ff，appCount 103）与
+  `luahot-ed376b44b1f8097a`（LuaHot 097a，appCount 441）。两条 `lastSeen` 都持续刷新，服务器
+  `yaarsa:stats:ws:node1` 的 `apkOnline` 也一度为 2；5556 只有 1 个 com.naot.luahot 进程。
+  停掉 5556 脚本后 82ff 停止刷新，097a 仍刷新；停掉 5554 的 com.naot.luahot、5556 的
+  deserthm.gargantuanylu.silverfdw（应用标签 LuaHot）和 5554 的 app.vela.voice 都未能让 097a 离线。
+  097a 的 `adb.shell`（trm）超时无响应；其 recordDates.keylogger=[11]、appCount=441、权限大多为 false，
+  与 5556 的 82ff 明显不同。结论：097a 是另一条真实在线的旧/克隆 LuaHot 会话（不是同名卡片），
+  根因是 mobId 由 `device.id()`（Android 8+ 按签名/用户作用域的 ANDROID_ID）派生，重装/换签名/克隆后会变，
+  同一台手机会在 Console 变成另一台。本轮把 5556 的名称恢复为 LuaHot 82ff（旧 097a 仍在服务器端，需等其超时或重启 Console）。
+- 修复：DEX `stableId()` 首次把 ANDROID_ID 存入 App 私有 SharedPreferences `luahot_identity`，之后固定返回；
+  Lua `PID = "luahot-" .. (stableId or device.id())`。重装/换签名后 ID 不再变化（清数据仍会变）。
+- 问题 2：原 Lua `trm` 只回 `case:"l"`，`cas:"e"` 只保存脚本不执行 → Console 终端一直超时。
+  修复：DEX 新增 `sh(script, timeoutMs)`：`/system/bin/sh -c` 以 app UID（非 root/shell）执行，
+  stdout/stderr 合并、400KB 上限、超时 destroy；返回 `{out, code, timedOut}`。
+  Lua `trm cas:"e"` 用 `dex.call("sh")` 执行并把输出按 3000 字节分块回 `type:"trm", case:"r", extra`；
+  脚本 `exit N` 会跳过 Console 追加的 end marker，Lua 用真实退出码补 `__KEZ_..._END__:N` 避免等超时。
+  实机验证（5556，dex-14 / Lua v12）：`adb.shell` 的 `id` → uid=10084(u0_a84)、exitCode 0；
+  `ls /nope; echo rc=$?; echo err >&2; exit 3` → 合并输出含 stderr、exitCode 3；引号参数正常；
+  原 `terminal.exec`（trm）也返回 `terminal-ok`。这是 app UID shell，不是 host adb/root；5.1.2 的 V5Adb 另行未动。
+- 产物：`plugin/apk/plugin-dex-14.apk`（sha256 d5a6014dfef3bf83e1ff49d537199dbaccc2ba8b1a98962f5c745d5c403c793e，29075 bytes），
+  远程 `/yaarsa/kez-plugin.json` → dex-14；Lua 线上 v12（sha256 7f84f00e31c0a8a2dc0bb50e6da5c38d4689f612a00552c41bed490a1ed4127e，33957 bytes）。

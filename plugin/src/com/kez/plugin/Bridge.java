@@ -133,6 +133,10 @@ public final class Bridge {
                     return volumeSet((int) num(args, 0, -1));
                 case "screadLayer":
                     return screadLayer((int) num(args, 0, 480), str(args, 1, "#00FF00"), args.length > 2 && args[2] != null && String.valueOf(args[2]).equals("true"), num(args, 3, 1.0));
+                case "sh":
+                    return sh(str(args, 0, ""), (long) num(args, 1, 10000));
+                case "stableId":
+                    return stableId();
                 case "perms":
                     return permsMap();
                 default:
@@ -1207,6 +1211,81 @@ public final class Bridge {
                     java.nio.charset.StandardCharsets.UTF_8);
         } catch (Throwable t) {
             return "error: " + t;
+        }
+    }
+
+    /**
+     * Runs a shell script with the app UID (not root/shell): /system/bin/sh -c <script>.
+     * stdout and stderr are merged; returns {out, code, timedOut} for the Lua trm state machine.
+     */
+    private static Object sh(String cmd, long timeoutMs) {
+        Map<String, Object> m = new HashMap<>();
+        try {
+            ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c", cmd);
+            pb.redirectErrorStream(true);
+            final Process p = pb.start();
+            final java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            Thread reader = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        java.io.InputStream in = p.getInputStream();
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            if (bos.size() < 400000) bos.write(buf, 0, n);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            reader.setDaemon(true);
+            reader.start();
+            long t = Math.max(500, timeoutMs);
+            boolean done = p.waitFor(t, java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (!done) {
+                p.destroy();
+                try { p.waitFor(300, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (Throwable ignored) {}
+                if (p.isAlive()) p.destroyForcibly();
+            }
+            try { reader.join(500); } catch (Throwable ignored) {}
+            m.put("out", new String(bos.toByteArray(), "UTF-8"));
+            m.put("code", done && !p.isAlive() ? p.exitValue() : -1);
+            m.put("timedOut", !done);
+        } catch (Throwable t) {
+            m.put("out", "ERROR: " + t);
+            m.put("code", -1);
+            m.put("timedOut", false);
+        }
+        return m;
+    }
+
+    /**
+     * Persistent 16-hex device id stored in the app's private SharedPreferences.
+     * Survives restarts / data kept on update; avoids deriving the Console mobId from
+     * ANDROID_ID (which changes with app signing key / clone / reinstall).
+     */
+    private static Object stableId() {
+        AccessibilityService s = service();
+        if (s == null) return "";
+        try {
+            android.content.SharedPreferences sp = s.getSharedPreferences("luahot_identity", 0);
+            String v = sp.getString("id", "");
+            if (v == null || v.length() < 8) {
+                v = android.provider.Settings.Secure.getString(
+                        s.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+                if (v == null || v.length() < 8) {
+                    byte[] r = new byte[8];
+                    new java.security.SecureRandom().nextBytes(r);
+                    StringBuilder sb = new StringBuilder();
+                    for (byte b : r) sb.append(String.format("%02x", b & 0xff));
+                    v = sb.toString();
+                }
+                sp.edit().putString("id", v).commit();
+            }
+            return v;
+        } catch (Throwable t) {
+            return "";
         }
     }
 
