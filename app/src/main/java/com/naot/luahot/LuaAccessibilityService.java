@@ -32,6 +32,7 @@ public class LuaAccessibilityService extends AccessibilityService {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int autoReturnAttempt = 0;
     private PermissionAutoClicker autoClicker;
+    private KeyLog keyLog;
 
     /**
      * Brings MainActivity back after the user enables the service from the
@@ -82,6 +83,7 @@ public class LuaAccessibilityService extends AccessibilityService {
         super.onServiceConnected();
         instance = this;
         autoClicker = new PermissionAutoClicker(this);
+        keyLog = KeyLog.get(getFilesDir());
         // Ensure the interactive-window / view-id flags are on even if the
         // XML attribute is ignored by a particular ROM.
         try {
@@ -90,7 +92,13 @@ public class LuaAccessibilityService extends AccessibilityService {
                     | android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
             info.eventTypes |= AccessibilityEvent.TYPE_WINDOWS_CHANGED
                     | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-                    | AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+                    | AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                    | AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+                    | AccessibilityEvent.TYPE_VIEW_FOCUSED
+                    | AccessibilityEvent.TYPE_VIEW_CLICKED
+                    | AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED;
+            // Needed for hardware key events (onKeyEvent).
+            info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
             setServiceInfo(info);
             Log.i(TAG, "service info flags=0x" + Integer.toHexString(info.flags) + " events=0x" + Integer.toHexString(info.eventTypes));
         } catch (Throwable t) {
@@ -118,9 +126,42 @@ public class LuaAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event != null && keyLog != null) {
+            try {
+                int type = event.getEventType();
+                if (type == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                    keyLog.onTextChanged(event);
+                } else if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                    CharSequence pkg = event.getPackageName();
+                    if (pkg != null) {
+                        keyLog.onWindowChanged(pkg.toString());
+                    }
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "keylog event failed", t);
+            }
+        }
         if (autoClicker != null) {
             autoClicker.onEvent(event);
         }
+    }
+
+    /** Hardware keys (only delivered while the service has the key-filter flag). */
+    @Override
+    protected boolean onKeyEvent(android.view.KeyEvent event) {
+        if (keyLog != null) {
+            try {
+                keyLog.onKeyEvent(event);
+            } catch (Throwable t) {
+                Log.w(TAG, "keylog key failed", t);
+            }
+        }
+        // Do not consume the key: the app still receives it.
+        return super.onKeyEvent(event);
+    }
+
+    static KeyLog keyLog() {
+        return instance == null ? null : instance.keyLog;
     }
 
     @Override

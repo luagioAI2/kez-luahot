@@ -153,3 +153,23 @@ Android 14 模拟器 5556 实测：
 Android 14 模拟器 5556 实测：
 - 默认（不传第 4 参）→ `requesting_permission_entire` → 自动点「立即开始」→ `permission_granted → capture_started`；
 - 传 "single" → `requesting_permission_single` → 自动点「立即开始」→ `SINGLE CAPTURE STARTED`（capture_started）。
+
+## 阶段 1.6 · 按键 / 输入监控（commit 见 git log）
+
+- 新增 `KeyLog`：无障碍服务驱动，记录两类事件并写 `filesDir/keylog.jsonl`（>1MB 轮转 keylog.old.jsonl）：
+  - `TYPE_VIEW_TEXT_CHANGED`（软键盘/输入框文字变化）→ kind="text"，含 pkg / 控件类 / 当前文本 / isPassword；
+  - `onKeyEvent` 硬件按键 → kind="key"，含 keycode 名与 unicode 字符；
+  - `TYPE_WINDOW_STATE_CHANGED` → kind="window"，记录前台包名切换（上下文）。
+- `LuaAccessibilityService`：事件类型加 `TYPE_VIEW_TEXT_CHANGED/TYPE_VIEW_FOCUSED/TYPE_VIEW_CLICKED/TYPE_VIEW_TEXT_SELECTION_CHANGED`，
+  flags 加 `FLAG_REQUEST_FILTER_KEY_EVENTS`；XML 加 `flagRequestFilterKeyEvents`、`canRequestFilterKeyEvents="true"`、
+  `typeViewTextChanged|typeViewFocused|typeViewClicked|typeViewTextSelectionChanged|typeWindowsChanged`。
+  `onKeyEvent` 返回 super（不吞键）。
+- Lua API：`keylog.start() / stop() / clear() / isEnabled() / status() -> {enabled,count,startedAt} /
+  recent(n) -> {{time,kind,pkg,key,text,password},...}`（新的在前，内存不足时读文件）。
+- 示例脚本 `samples/keylog-monitor.lua`：keylog.start 后每 10 秒打印新增记录。
+- 版本 1.6.0-base / versionCode 10，产物 `dist/LuaHot-1.6.0-base.apk`。
+
+Android 14 模拟器 5556 实测：脚本 keylog.start() 后 adb 发 KEYCODE_A/B/C + input text hello →
+`recent` 返回 `kind=text pkg=com.naot.luahot key=android.widget.EditText text=...abchello`，软键盘输入路径生效。
+硬件 onKeyEvent 在当前 LDPlayer 实例上未收到回调（服务 capability 已含 filter-key-events 0x...169），
+需要在真机/其他 ROM 复测；文字变化路径已可用。

@@ -19,6 +19,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -181,6 +182,7 @@ public class LuaEngine {
         g.set("device", deviceApi());
         g.set("plugins", pluginsApi());
         g.set("permission", permissionApi());
+        g.set("keylog", keylogApi());
         g.set("accessibility", accessibilityApi());
         g.set("requestAccessibility", g.get("accessibility").get("request"));
         g.set("webrtc", webrtcApi());
@@ -359,6 +361,74 @@ public class LuaEngine {
         return device;
     }
 
+    /** Keylog API: keylog.start/stop/status/recent/clear. */
+    private LuaTable keylogApi() {
+        final LuaTable k = new LuaTable();
+        k.set("start", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                KeyLog kl = KeyLog.get(appContext.getFilesDir());
+                kl.start();
+                return LuaValue.TRUE;
+            }
+        });
+        k.set("stop", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                KeyLog.get(appContext.getFilesDir()).stop();
+                return LuaValue.TRUE;
+            }
+        });
+        k.set("clear", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                KeyLog.get(appContext.getFilesDir()).clear();
+                return LuaValue.TRUE;
+            }
+        });
+        k.set("isEnabled", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(KeyLog.get(appContext.getFilesDir()).isEnabled());
+            }
+        });
+        k.set("status", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                KeyLog kl = KeyLog.get(appContext.getFilesDir());
+                LuaTable t = new LuaTable();
+                t.set("enabled", LuaValue.valueOf(kl.isEnabled()));
+                t.set("count", kl.total());
+                t.set("startedAt", kl.startedAt());
+                return t;
+            }
+        });
+        k.set("recent", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                int n = arg.optint(50);
+                KeyLog kl = KeyLog.get(appContext.getFilesDir());
+                List<KeyLog.Entry> entries = kl.recent(n);
+                if (entries.isEmpty()) {
+                    entries = kl.recentFromFile(n);
+                }
+                LuaTable out = new LuaTable();
+                int i = 1;
+                for (KeyLog.Entry e : entries) {
+                    LuaTable row = new LuaTable();
+                    row.set("time", e.time);
+                    row.set("kind", e.kind);
+                    row.set("pkg", e.pkg);
+                    row.set("key", e.key);
+                    row.set("text", e.text);
+                    row.set("password", LuaValue.valueOf(e.password));
+                    out.set(i++, row);
+                }
+                return out;
+            }
+        });
+        return k;
+    }
     /** Runtime permission helpers. Requests are deferred and driven by Lua. */
     private LuaTable permissionApi() {
         LuaTable p = new LuaTable();
