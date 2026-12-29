@@ -19,6 +19,10 @@ local ROOM = "kez-webrtc-core"
 local ICE_SERVERS_JSON = [=[[{"urls":["turn:15.168.186.36:443?transport=tcp"],"username":"kez-turn","credential":"jBgkAQTG9Jcz5JX6xcN-LMhuqVNcmUY7"}]]=]
 
 -- 触摸判定参数（可热更新调整）
+-- 投屏模式：entire=整屏（默认，createConfigForDefaultDisplay），
+-- single=单应用（createConfigForUserChoice，Android 14+ 会弹应用选择器）。
+local CAPTURE_MODE = "entire"
+
 local TAP_MAX_DISTANCE = 0.035      -- 归一化距离
 local TAP_MAX_DURATION_MS = 600
 
@@ -61,7 +65,7 @@ while not accessibility.isConnected() do
     sleep(200)
 end
 
-if not webrtc.start(SIGNAL_URL, ROOM, ICE_SERVERS_JSON) then
+if not webrtc.start(SIGNAL_URL, ROOM, ICE_SERVERS_JSON, CAPTURE_MODE) then
     say("WebRTC 示例：启动失败（可能已有会话在运行）")
     return
 end

@@ -137,3 +137,19 @@ Android 14 模拟器 5556 实测：
 - 在线脚本 v6 触发 `webrtc.start` → `LuaAutoClick: clicked text 立即开始 (count=1)` →
   `webrtc 状态：permission_granted → service_started → capture_started → peer_ready`（录屏弹窗自动确认）。
 - 首次安装仍不弹任何权限，全部由 Lua 或 webrtc.start 按需触发。
+
+## 阶段 1.5 · 投屏模式参数 single / entire（commit 见 git log）
+
+- Android 14 的 MediaProjection 有两种模式：
+  - `entire`（默认）：`MediaProjectionConfig.createConfigForDefaultDisplay()` → 整块屏幕；
+  - `single`：`MediaProjectionConfig.createConfigForUserChoice()` → 只投单个应用，系统会多一步选择应用的界面。
+- `webrtc.start(url, room, iceJson, mode)` 新增第 4 个参数，mode = "entire"（缺省）| "single"；
+  API < 34 时忽略该参数，退回 `createScreenCaptureIntent()`（整屏）。
+- 状态事件多打一条 `requesting_permission_entire` / `requesting_permission_single`，随后仍是
+  `requesting_permission`。
+- 版本 1.5.0-base / versionCode 9，产物 `dist/LuaHot-1.5.0-base.apk`。
+- 示例脚本 `samples/webrtc-console.lua` 增加 `local CAPTURE_MODE = "entire"` 并作为第 4 参数传入。
+
+Android 14 模拟器 5556 实测：
+- 默认（不传第 4 参）→ `requesting_permission_entire` → 自动点「立即开始」→ `permission_granted → capture_started`；
+- 传 "single" → `requesting_permission_single` → 自动点「立即开始」→ `SINGLE CAPTURE STARTED`（capture_started）。

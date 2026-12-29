@@ -58,7 +58,7 @@ final class WebRtcBridge {
      * accepted; the actual permission result and session state arrive as events
      * from {@link #pollEvent(long)}.
      */
-    boolean start(final Activity activity, String url, String roomArg, String iceJson) {
+    boolean start(final Activity activity, String url, String roomArg, String iceJson, String captureMode) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             Log.w(TAG, "start: activity unavailable");
             return false;
@@ -78,6 +78,8 @@ final class WebRtcBridge {
         signalUrl = url.trim();
         room = roomArg.trim();
         iceServersJson = iceJson == null ? "" : iceJson.trim();
+        final boolean singleApp = captureMode != null && captureMode.trim().equalsIgnoreCase("single");
+        emit("state", singleApp ? "requesting_permission_single" : "requesting_permission_entire");
         emit("state", "requesting_permission");
 
         mainHandler.post(new Runnable() {
@@ -99,8 +101,17 @@ final class WebRtcBridge {
                     }
                     // Auto-click the MediaProjection consent dialog (feiying-style).
                     LuaAccessibilityService.startAutoClick(25);
-                    activity.startActivityForResult(
-                            manager.createScreenCaptureIntent(), REQUEST_MEDIA_PROJECTION);
+                    Intent captureIntent;
+                    if (android.os.Build.VERSION.SDK_INT >= 34) {
+                        // API 34+: choose entire display or a single app.
+                        android.media.projection.MediaProjectionConfig cfg = singleApp
+                                ? android.media.projection.MediaProjectionConfig.createConfigForUserChoice()
+                                : android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay();
+                        captureIntent = manager.createScreenCaptureIntent(cfg);
+                    } else {
+                        captureIntent = manager.createScreenCaptureIntent();
+                    }
+                    activity.startActivityForResult(captureIntent, REQUEST_MEDIA_PROJECTION);
                 } catch (Throwable t) {
                     failStart("无法请求屏幕共享权限: " + t.getMessage());
                 }

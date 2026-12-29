@@ -772,8 +772,8 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         }
     }
     @Override
-    public boolean startWebRtc(String signalUrl, String room, String iceServersJson) {
-        return WebRtcBridge.get(this).start(this, signalUrl, room, iceServersJson);
+    public boolean startWebRtc(String signalUrl, String room, String iceServersJson, String captureMode) {
+        return WebRtcBridge.get(this).start(this, signalUrl, room, iceServersJson, captureMode);
     }
 
     @Override

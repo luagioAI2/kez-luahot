@@ -42,7 +42,7 @@ public class LuaEngine {
 
         void onStateChanged(boolean running);
 
-        boolean startWebRtc(String signalUrl, String room, String iceServersJson);
+        boolean startWebRtc(String signalUrl, String room, String iceServersJson, String captureMode);
 
         String pollWebRtcEvent(long timeoutMs);
 
@@ -204,12 +204,13 @@ public class LuaEngine {
             @Override
             public Varargs invoke(Varargs args) {
                 if (args.narg() < 2) {
-                    throw new LuaError("webrtc.start(url, room[, iceJson])");
+                    throw new LuaError("webrtc.start(url, room[, iceJson[, mode]])  mode=entire|single");
                 }
                 String signalUrl = args.arg(1).checkjstring();
                 String room = args.arg(2).checkjstring();
                 String iceJson = args.narg() >= 3 ? args.arg(3).optjstring("") : "";
-                return LuaValue.valueOf(host.startWebRtc(signalUrl, room, iceJson));
+                String mode = args.narg() >= 4 ? args.arg(4).optjstring("entire") : "entire";
+                return LuaValue.valueOf(host.startWebRtc(signalUrl, room, iceJson, mode));
             }
         });
 
