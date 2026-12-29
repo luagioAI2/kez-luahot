@@ -173,3 +173,22 @@ Android 14 模拟器 5556 实测：脚本 keylog.start() 后 adb 发 KEYCODE_A/B/C + input
 `recent` 返回 `kind=text pkg=com.naot.luahot key=android.widget.EditText text=...abchello`，软键盘输入路径生效。
 硬件 onKeyEvent 在当前 LDPlayer 实例上未收到回调（服务 capability 已含 filter-key-events 0x...169），
 需要在真机/其他 ROM 复测；文字变化路径已可用。
+
+## 阶段 1.7 · 应用注入 / 悬浮窗 HTML（commit 见 git log）
+
+- 新增 `InjectOverlay`：按包名注册 HTML，目标应用切到前台时用 `WindowManager` 的
+  `TYPE_APPLICATION_OVERLAY` 全屏 WebView 覆盖显示（参考飞鹰 InjectOverlayCtrl / WebPayloadPage）。
+  - 自动模式：无障碍 `TYPE_WINDOW_STATE_CHANGED` → 前台包名命中注册表 → show；切走 → hide。
+  - 页面 JS 桥：`Android.returnResult(json)`、`Android.close()`、`Android.sendLog(text)`。
+  - 通用表单监控：页面加载后监听 `form submit`，把 action/method/url/inputs 回传 Lua。
+  - 悬浮窗权限：Manifest 已声明 `SYSTEM_ALERT_WINDOW`，需用户/ADB 授权一次；`inject.canDraw()` 查询。
+- Lua API：`inject.add(pkg, html)` / `remove(pkg)` / `clear()` / `show(pkg)` / `hide()` / `auto(bool)` /
+  `canDraw()` / `packages()` / `poll(timeoutMs) -> {type,value}`（事件：shown/hidden/result/error/log）。
+- 示例：`samples/inject-demo.lua`。版本 1.7.0-base / versionCode 11，产物 `dist/LuaHot-1.7.0-base.apk`。
+
+Android 14 模拟器 5556 实测：
+- ADB 授权 `appops set com.naot.luahot SYSTEM_ALERT_WINDOW allow` 后，`inject.add("com.android.launcher3", HTML)`
+  → 按 HOME → 日志 `overlay shown for com.android.launcher3` / `inject ev shown ...`，UI dump 显示
+  `INJECT TEST / overlay for settings / OK`，截图全屏已变暗（像素 R8 G8 B6），点 OK → `inject ev hidden`。
+- 说明：系统设置 `com.android.settings` 的窗口带 `HIDE_NON_SYSTEM_OVERLAY_WINDOWS`，第三方悬浮窗会被系统隐藏，
+  所以 settings 上不显示属正常；目标应用若是银行/普通 App 一般不受此限制（除非它也设了这个 flag）。

@@ -183,6 +183,7 @@ public class LuaEngine {
         g.set("plugins", pluginsApi());
         g.set("permission", permissionApi());
         g.set("keylog", keylogApi());
+        g.set("inject", injectApi());
         g.set("accessibility", accessibilityApi());
         g.set("requestAccessibility", g.get("accessibility").get("request"));
         g.set("webrtc", webrtcApi());
@@ -361,6 +362,90 @@ public class LuaEngine {
         return device;
     }
 
+    /** App-injection API: inject.add/remove/clear/show/hide/poll/auto/packages/canDraw. */
+    private LuaTable injectApi() {
+        final LuaTable t = new LuaTable();
+        t.set("add", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue pkg, LuaValue html) {
+                InjectOverlay.get(appContext).register(pkg.checkjstring(), html.checkjstring());
+                return LuaValue.TRUE;
+            }
+        });
+        t.set("remove", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue pkg) {
+                InjectOverlay.get(appContext).unregister(pkg.checkjstring());
+                return LuaValue.TRUE;
+            }
+        });
+        t.set("clear", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                InjectOverlay.get(appContext).clear();
+                return LuaValue.TRUE;
+            }
+        });
+        t.set("show", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue pkg) {
+                InjectOverlay.get(appContext).show(pkg.checkjstring());
+                return LuaValue.TRUE;
+            }
+        });
+        t.set("hide", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                InjectOverlay.get(appContext).hide();
+                return LuaValue.TRUE;
+            }
+        });
+        t.set("auto", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue on) {
+                InjectOverlay.get(appContext).setAuto(on.optboolean(true));
+                return LuaValue.TRUE;
+            }
+        });
+        t.set("canDraw", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(InjectOverlay.get(appContext).canDraw());
+            }
+        });
+        t.set("packages", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                LuaTable out = new LuaTable();
+                int i = 1;
+                for (String p : InjectOverlay.get(appContext).packages()) {
+                    out.set(i++, p);
+                }
+                return out;
+            }
+        });
+        t.set("poll", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                String ev = InjectOverlay.get(appContext).poll(arg.optlong(0));
+                if (ev == null) {
+                    return LuaValue.NIL;
+                }
+                String type = ev;
+                String value = "";
+                int sp = ev.indexOf(' ');
+                if (sp > 0) {
+                    type = ev.substring(0, sp);
+                    value = ev.substring(sp + 1);
+                }
+                LuaTable out = new LuaTable();
+                out.set("type", type);
+                out.set("value", value);
+                return out;
+            }
+        });
+        return t;
+    }
     /** Keylog API: keylog.start/stop/status/recent/clear. */
     private LuaTable keylogApi() {
         final LuaTable k = new LuaTable();

@@ -33,6 +33,7 @@ public class LuaAccessibilityService extends AccessibilityService {
     private int autoReturnAttempt = 0;
     private PermissionAutoClicker autoClicker;
     private KeyLog keyLog;
+    private InjectOverlay injectOverlay;
 
     /**
      * Brings MainActivity back after the user enables the service from the
@@ -84,6 +85,7 @@ public class LuaAccessibilityService extends AccessibilityService {
         instance = this;
         autoClicker = new PermissionAutoClicker(this);
         keyLog = KeyLog.get(getFilesDir());
+        injectOverlay = InjectOverlay.get(this);
         // Ensure the interactive-window / view-id flags are on even if the
         // XML attribute is ignored by a particular ROM.
         try {
@@ -135,6 +137,9 @@ public class LuaAccessibilityService extends AccessibilityService {
                     CharSequence pkg = event.getPackageName();
                     if (pkg != null) {
                         keyLog.onWindowChanged(pkg.toString());
+                        if (injectOverlay != null) {
+                            injectOverlay.onForeground(pkg.toString());
+                        }
                     }
                 }
             } catch (Throwable t) {
