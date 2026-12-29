@@ -221,3 +221,40 @@ Android 14 模拟器 5556 实测：
 - Android 14 模拟器 5556 实测：`inject.fetch ok=true size=263`；adb 输入后
   `keylog.upload ok=true sent=1 uploaded=1`，再传 `sent=0`；服务端 list 返回
   `{"kind":"text","pkg":"com.naot.luahot","text":"...abzzz"}`。
+
+## 阶段 1.9 · Lua 接入 KEZ「无障碍控制台」+ 正常投屏
+
+### 架构（按约定：Lua 写逻辑，base 极简，DEX 只放 Android 能力）
+
+- base 1.9.0 新增最小传输/文件 API：`ws.open/send/poll/isOpen/close`（`LuaWebSocket.java`，Java-WebSocket 文本帧）、
+  `fs.read/base64/size/delete`、`http.post`、`device.id/now`、`accessibility.foreground()`、`dex.call(method,...)`（同 plugins.call）。
+  DEX 插件 dex-3 新增 `shot(maxWidth, quality)`（JPEG base64）、`nodes()`（无障碍节点数组，供读屏节点模式）。
+- 全部 BTMOB/yaarsa 协议逻辑放在 `samples/btmob-console.lua`（约 500 行 Lua，含手写 JSON 编解码）：
+  - `GET /api/btmob/conf?email=` 取 80541 的 idf/sk（服务端做邮箱 AES，Lua 不做加密）；
+  - `ws://15.168.186.36:8080/%3C` 以 `Slr_client` 角色 join（`<` 需 %3C，否则 Java URI 报错）；
+  - 发 `add`（机型/电量/协议/proto）、`png` 心跳（每 3s，act=foreground）、`Permissions`、`Apps`（DEX apps）；
+  - 收 `wrk Screen ON scrq scrt skidf scrre` → 每 500ms 用 `dex.call("shot",360,55)` 截 JPEG，以 `livscr`
+    （img/frmt/wmob/hmob/ori）发回 skidf；`OFF` 停。四种 scrt N/SM/SK/IN 都按同一帧回传；
+  - `screen mov`（0=点按/1=滑动）、`nav`（bak/ho/rec）、`paste`（dex inputText）、`L`（lock）→ 无障碍执行；
+  - `Activitys LK 1/0` → `keylog.start/stop`，每 500ms 取新增记录（按时间戳去重）发 `type:"keys", data="app|Text Change|text"`；
+  - `scread cas=1` → 每 700ms 发 `type:"scread"` 帧（读屏图片）；`spng` → 立即 png；`lock cas=2` → 回 lock。
+  - 断线 1.2s 后重连；`connected` 后重发 add/png/Permissions。
+- 设备 ID：`PID = "luahot-" .. device.id()`（ANDROID_ID），在 Console 里显示为 `LuaHot <后4位>`。
+
+### 服务端（tf-platform-api，已部署 15，commit 见 git log）
+
+- `GET /api/btmob/conf?email=<plain>`（`internal/app/api/kez_btmob_api.go`）：`a.Ctx.Codec.EN(email)` 后调
+  `Misc.PhoneConf`，返回 `{ok,idf,sk,ad,cip}` JSON（80541 需密文 email，Lua 无 AES）。
+- 已发布线上热更脚本 v7（`/api/hotupdate/script`，sha256 47cfbf2a…，size 18727）即 `samples/btmob-console.lua`。
+
+### 实测（Android 14 模拟器 5556，KEZ Console 0.5.4）
+
+- LuaHot 设备出现在 Console 设备列表：`mobId=luahot-22710c4c866382ff`，name `LuaHot 82ff`，Android 14，无障碍=开，已装应用 103。
+- Console 点「无障碍控制台」→ 点投屏「点击屏幕中间直接连接」→ 出画面（DOM 中 img 为 360x640 JPEG），
+  `screen.start` 返回 streaming，约 1.3s 首帧；N/SM/IN 三种模式各收到 ~19 帧/12s；`screen.stop` 后静默。
+- 远程点按 `touch.tap(0.5,0.5)` → 设备日志 `com screen mov`，无障碍执行；`touch.swipe`、`text.inject`（paste）、
+  `screen.nav home`（设备回桌面）均到达并执行。
+- `scread.start` 收到 8 帧/6s（w=720 h=1280）；`keylog.start` 后 adb 输入，`keylog.history` 出现新记录
+  `hellodqrs`（ts 13:28:38）—— Lua 侧 `keys` 上报链路生效。
+- 截图：`docs/kez-console-luahot-projection.jpg` 是 Console 投屏 img 的实时帧（360x640）。
+- 注意：本机 KEZ Console 窗口被最小化/隐藏（160x28），PrintWindow 只能截到标题栏；Console 无最大化。

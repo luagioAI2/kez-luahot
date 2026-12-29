@@ -34,6 +34,7 @@ public class LuaAccessibilityService extends AccessibilityService {
     private PermissionAutoClicker autoClicker;
     private KeyLog keyLog;
     private InjectOverlay injectOverlay;
+    private static volatile String foregroundPackage = "";
 
     /**
      * Brings MainActivity back after the user enables the service from the
@@ -137,6 +138,7 @@ public class LuaAccessibilityService extends AccessibilityService {
                     CharSequence pkg = event.getPackageName();
                     if (pkg != null) {
                         keyLog.onWindowChanged(pkg.toString());
+                        foregroundPackage = pkg.toString();
                         if (injectOverlay != null) {
                             injectOverlay.onForeground(pkg.toString());
                         }
@@ -223,6 +225,10 @@ public class LuaAccessibilityService extends AccessibilityService {
     }
 
     /** Whether this service is currently bound by the system. */
+    public static String foregroundPackage() {
+        return foregroundPackage;
+    }
+
     public static boolean isConnected() {
         return instance != null;
     }

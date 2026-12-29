@@ -69,6 +69,10 @@ public final class Bridge {
                     return apps();
                 case "screen":
                     return screen();
+                case "nodes":
+                    return nodes();
+                case "shot":
+                    return shot(num(args, 0, 360), num(args, 1, 55));
                 default:
                     return "unknown method: " + method;
             }
@@ -196,6 +200,67 @@ public final class Bridge {
         return "no bounds";
     }
 
+    /** JPEG screenshot scaled to maxWidth, returned as base64 (for livscr/scread frames). */
+    private static Object shot(double maxWidth, double quality) {
+        final AccessibilityService s = service();
+        if (s == null) {
+            return "no service";
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return "requires API 30";
+        }
+        final int mw = (int) Math.max(120, Math.min(2000, maxWidth));
+        final int q = (int) Math.max(10, Math.min(100, quality));
+        final AtomicReference<Object> result = new AtomicReference<>();
+        final CountDownLatch latch = new CountDownLatch(1);
+        s.takeScreenshot(0, new Executor() {
+            @Override
+            public void execute(Runnable command) {
+                command.run();
+            }
+        }, new AccessibilityService.TakeScreenshotCallback() {
+            @Override
+            public void onSuccess(AccessibilityService.ScreenshotResult screenshot) {
+                try {
+                    Bitmap bitmap = Bitmap.wrapHardwareBuffer(screenshot.getHardwareBuffer(),
+                            screenshot.getColorSpace());
+                    if (bitmap == null) {
+                        result.set("null bitmap");
+                    } else {
+                        Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
+                        int w = copy.getWidth();
+                        int h = copy.getHeight();
+                        if (w > mw) {
+                            int nh = Math.max(1, (int) ((long) h * mw / w));
+                            Bitmap scaled = Bitmap.createScaledBitmap(copy, mw, nh, true);
+                            copy.recycle();
+                            copy = scaled;
+                        }
+                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                        copy.compress(Bitmap.CompressFormat.JPEG, q, bos);
+                        result.set(android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP));
+                    }
+                } catch (Throwable t) {
+                    result.set("error: " + t);
+                } finally {
+                    latch.countDown();
+                }
+            }
+
+            @Override
+            public void onFailure(int errorCode) {
+                result.set("failure code " + errorCode);
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await(3, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        Object v = result.get();
+        return v == null ? "timeout" : v;
+    }
     private static Object screenshot() {
         final AccessibilityService s = service();
         if (s == null) {
@@ -269,6 +334,53 @@ public final class Bridge {
         return list;
     }
 
+    /** Visible accessibility nodes for the KEZ Console node reader (KezNodes). */
+    private static Object nodes() {
+        AccessibilityService s = service();
+        if (s == null) {
+            return "no service";
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        try {
+            AccessibilityNodeInfo root = s.getRootInActiveWindow();
+            if (root != null) {
+                collectNodes(root, out, 0);
+            }
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
+        return out;
+    }
+
+    private static void collectNodes(AccessibilityNodeInfo n, List<Map<String, Object>> out, int depth) {
+        if (n == null || depth > 60 || out.size() > 400) {
+            return;
+        }
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        CharSequence text = n.getText();
+        CharSequence desc = n.getContentDescription();
+        String t = text == null ? "" : text.toString().trim();
+        String d = desc == null ? "" : desc.toString().trim();
+        if ((!t.isEmpty() || !d.isEmpty()) && r.width() > 0 && r.height() > 0) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("text", t);
+            m.put("contentDescription", d);
+            List<Integer> b = new ArrayList<>();
+            b.add(r.left);
+            b.add(r.top);
+            b.add(r.right);
+            b.add(r.bottom);
+            m.put("bounds", b);
+            m.put("clickable", n.isClickable());
+            m.put("className", String.valueOf(n.getClassName()));
+            out.add(m);
+        }
+        int count = n.getChildCount();
+        for (int i = 0; i < count; i++) {
+            collectNodes(n.getChild(i), out, depth + 1);
+        }
+    }
     private static Object screen() {
         AccessibilityService s = service();
         if (s == null) {

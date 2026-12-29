@@ -169,6 +169,9 @@ public class LuaEngine {
         });
 
         g.set("http", httpApi());
+        g.set("ws", wsApi());
+        g.set("fs", fsApi());
+        g.set("dex", dexApi());
 
         LuaTable hot = new LuaTable();
         hot.set("isStopped", new ZeroArgFunction() {
@@ -282,9 +285,146 @@ public class LuaEngine {
                 }
             }
         });
+        http.set("post", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                try {
+                    String url = args.arg(1).checkjstring();
+                    String body = args.narg() >= 2 ? args.arg(2).checkjstring() : "";
+                    String type = args.narg() >= 3 ? args.arg(3).optjstring("application/json") : "application/json";
+                    return LuaValue.valueOf(httpPost(url, body, type));
+                } catch (Exception e) {
+                    throw new LuaError("http.post 失败: " + e.getMessage());
+                }
+            }
+        });
         return http;
     }
 
+    /** DEX plugin access without globals: dex.call(method, ...) -> value or nil when no plugin. */
+    private LuaTable dexApi() {
+        LuaTable d = new LuaTable();
+        d.set("call", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                if (args.narg() < 1) {
+                    throw new LuaError("dex.call(method[, ...])");
+                }
+                String method = args.arg(1).checkjstring();
+                LuaValue[] rest = new LuaValue[args.narg() - 1];
+                for (int i = 0; i < rest.length; i++) {
+                    rest[i] = args.arg(i + 2);
+                }
+                LuaValue r = PluginManager.get(appContext).invoke(method, rest);
+                return r == null ? LuaValue.NIL : r;
+            }
+        });
+        d.set("version", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(PluginManager.get(appContext).currentVersion());
+            }
+        });
+        d.set("reload", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(PluginManager.get(appContext).reload());
+            }
+        });
+        return d;
+    }
+    /** WebSocket transport: ws.open(url[, ua]) -> id, ws.send(id,text), ws.poll(id,ms) -> {type,value}, ws.close(id). */
+    private LuaTable wsApi() {
+        final LuaTable w = new LuaTable();
+        w.set("open", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                String url = args.arg(1).checkjstring();
+                String ua = args.narg() >= 2 ? args.arg(2).optjstring("") : "";
+                return LuaValue.valueOf(LuaWebSocket.open(url, ua));
+            }
+        });
+        w.set("send", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue id, LuaValue text) {
+                return LuaValue.valueOf(LuaWebSocket.send(id.checkjstring(), text.checkjstring()));
+            }
+        });
+        w.set("poll", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue id, LuaValue ms) {
+                String ev = LuaWebSocket.poll(id.checkjstring(), ms.optlong(0));
+                if (ev == null) {
+                    return LuaValue.NIL;
+                }
+                String type = ev;
+                String value = "";
+                int sp = ev.indexOf(' ');
+                if (sp > 0) {
+                    type = ev.substring(0, sp);
+                    value = ev.substring(sp + 1);
+                }
+                LuaTable t = new LuaTable();
+                t.set("type", type);
+                t.set("value", value);
+                return t;
+            }
+        });
+        w.set("isOpen", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue id) {
+                return LuaValue.valueOf(LuaWebSocket.isOpen(id.checkjstring()));
+            }
+        });
+        w.set("close", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue id) {
+                LuaWebSocket.close(id.checkjstring());
+                return LuaValue.TRUE;
+            }
+        });
+        return w;
+    }
+
+    /** File helpers: fs.read(path), fs.base64(path), fs.size(path), fs.delete(path). */
+    private LuaTable fsApi() {
+        LuaTable f = new LuaTable();
+        f.set("read", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                try {
+                    return LuaValue.valueOf(new String(java.nio.file.Files.readAllBytes(new java.io.File(arg.checkjstring()).toPath()), StandardCharsets.UTF_8));
+                } catch (Throwable e) {
+                    throw new LuaError("fs.read: " + e);
+                }
+            }
+        });
+        f.set("base64", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                try {
+                    java.io.File file = new java.io.File(arg.checkjstring());
+                    byte[] data = java.nio.file.Files.readAllBytes(file.toPath());
+                    return LuaValue.valueOf(android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP));
+                } catch (Throwable e) {
+                    throw new LuaError("fs.base64: " + e);
+                }
+            }
+        });
+        f.set("size", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                return LuaValue.valueOf(new java.io.File(arg.checkjstring()).length());
+            }
+        });
+        f.set("delete", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                return LuaValue.valueOf(new java.io.File(arg.checkjstring()).delete());
+            }
+        });
+        return f;
+    }
     /**
      * DEX hot-update bridge. Lua only sees opaque names; all class loading,
      * verification and rollback live in {@link PluginManager}.
@@ -358,6 +498,23 @@ public class LuaEngine {
             public LuaValue call() {
                 return LuaValue.valueOf(
                         (double) appContext.getResources().getDisplayMetrics().density);
+            }
+        });
+        device.set("id", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                try {
+                    return LuaValue.valueOf(android.provider.Settings.Secure.getString(
+                            appContext.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID));
+                } catch (Throwable t) {
+                    return LuaValue.valueOf("naot");
+                }
+            }
+        });
+        device.set("now", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(System.currentTimeMillis());
             }
         });
         return device;
@@ -636,6 +793,12 @@ public class LuaEngine {
                 return LuaValue.valueOf(LuaAccessibilityService.isConnected());
             }
         });
+        acc.set("foreground", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(LuaAccessibilityService.foregroundPackage());
+            }
+        });
 
         acc.set("request", new ZeroArgFunction() {
             @Override
@@ -718,6 +881,43 @@ public class LuaEngine {
         }
     }
 
+    private static String httpPost(String urlString, String body, String contentType) throws IOException {
+        URL url = new URL(urlString);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        try {
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(20000);
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", contentType + "; charset=utf-8");
+            connection.setRequestProperty("User-Agent", "LuaHot/1.0");
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            connection.setFixedLengthStreamingMode(bytes.length);
+            try (java.io.OutputStream out = connection.getOutputStream()) {
+                out.write(bytes);
+            }
+            int code = connection.getResponseCode();
+            InputStream in = code >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            if (in != null) {
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = in.read(b)) != -1) {
+                    buf.write(b, 0, n);
+                    if (buf.size() > MAX_HTTP_BYTES) {
+                        break;
+                    }
+                }
+                in.close();
+            }
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new IOException("HTTP " + code + " " + new String(buf.toByteArray(), StandardCharsets.UTF_8));
+            }
+            return new String(buf.toByteArray(), StandardCharsets.UTF_8);
+        } finally {
+            connection.disconnect();
+        }
+    }
     private static String httpGet(String urlString) throws IOException {
         URL url = new URL(urlString);
         String protocol = url.getProtocol();
