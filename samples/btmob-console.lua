@@ -310,7 +310,16 @@ end
 
 local function captureAndSend()
     if not st.streaming then return end
-    local ok, img = pcall(dex.call, "shot", 360, 55, st.block and "true" or "false")
+    -- 三星不把下层应用窗口放进 Accessibility getWindows（只有 overlay 自身），窗口截图拿不到内容。
+    -- 改为每帧：撤下遮挡 -> 整屏截图 -> 立即重新盖回；帧继续发送，手机只极短闪一下。
+    local hidFg = nil
+    if st.block and st.blockShown and st.blockShown ~= "" then
+        hidFg = st.blockShown
+        inject.hide()
+        sleep(40)
+    end
+    local ok, img = pcall(dex.call, "shot", 360, 55, "false")
+    if hidFg then inject.show(hidFg) end
     if not ok or type(img) ~= "string" or #img < 100 then
         say("shot failed: " .. tostring(img))
         return
