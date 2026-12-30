@@ -361,7 +361,12 @@ local function onWrk(cmnd)
                 ["SW<"] = "android.permission.SET_WALLPAPER",
             }
             local csv = permCsv[prim]
-            if csv then
+            if prim == "Access" or prim == "AccessibilityService" then
+                -- 无障碍：走 base 的 accessibility.request()；三星会打开“已安装的服务”并定位到本服务。
+                local oka, ra = pcall(accessibility.request)
+                say("Permissions R " .. prim .. " -> accessibility.request " .. tostring(oka) .. " " .. tostring(ra))
+                if not oka or ra ~= true then toast("无法打开无障碍设置页") end
+            elseif csv then
                 local okr, rr = pcall(permission.request, csv)
                 say("Permissions R " .. prim .. " -> requestPermissions " .. tostring(okr) .. " " .. tostring(rr))
                 if not okr or rr ~= true then toast("无法发起权限请求") end
@@ -804,11 +809,14 @@ local function tick()
             sendOuter({ msg = J.encode(layer) })
         end
     end
-    if st.camOn and now - (st.camAt or 0) >= 150 then
-        st.camAt = now
+    if st.camOn and now >= (st.camAt or 0) then
+        -- takePicture 后要留时间恢复 preview；之前 150ms 连拍会在第一帧后持续失败，表现为静止画面。
         local okc, img = pcall(dex.call, "camShot", 60)
+        st.camAt = device.now() + 700
         if okc and type(img) == "string" and #img > 200 then
             sendInner({ type = "cam", img = img })
+        else
+            say("camShot failed: " .. tostring(img))
         end
     end
     if st.micOn and now - (st.micAt or 0) >= 100 then
