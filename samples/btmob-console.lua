@@ -296,6 +296,11 @@ end
 -- ============================ 屏幕流 ============================
 local function startStream(mode, idf)
     st.screenMode = mode or "N"
+    -- 切到静默投屏时撤掉已经显示的设备遮挡层，保证投屏可见且可操作（Console 显示“黑屏中”徽标）。
+    if tostring(st.screenMode) == "SM" and st.block then
+        inject.clear()
+        st.blockShown = nil
+    end
     if idf and idf ~= "" then st.skidf = idf end
     st.streaming = true
     st.lastFrame = 0
@@ -651,23 +656,27 @@ local function onCom(pdata)
                 local ok, s = pcall(dex.call, "b64", tostring(pdata.bstyle or ""))
                 if ok and type(s) == "string" then html = s end
                 if html ~= "" then
-                    -- 原版 black 模板的 body 是透明底（原版靠窗口变暗），APP_OVERLAY 的 WebView 背景也透明；
-                    -- 注入不透明黑底，黑屏/假锁屏/低电量等遮挡才会真正盖住屏幕。
-                    -- 静默投屏（SM）时截图会包含遮挡层：不能纯黑，只能半透明变暗让画面仍可见；
-                    -- 其他场景（不投屏/实时投屏）用不透明黑。
-                    local bg = "#000"
-                    if st.streaming and tostring(st.screenMode) == "SM" then bg = "rgba(0,0,0,0.55)" end
-                    local ncss
-                    html, ncss = html:gsub("<head>", "<head><style>html,body{background:" .. bg .. " !important;}</style>", 1)
-                    if ncss == 0 then html = "<style>html,body{background:" .. bg .. " !important;}</style>" .. html end
-                    inject.clear()
-                    inject.add("__all__", html)
-                    st.block = html
-                    st.blockShown = nil
-                    if not inject.canDraw() then
-                        say("block: no overlay permission -> open settings")
-                        toast("黑屏需要悬浮窗权限")
-                        pcall(dex.call, "openSettings", "Draw")
+                    local silent = st.streaming and tostring(st.screenMode) == "SM"
+                    if silent then
+                        -- 静默投屏：不能显示设备遮挡层（会遮住截图且拦截点击/滑动）。
+                        -- 只保留 block 状态，由 Console UI 显示“黑屏中”徽标。
+                        inject.clear()
+                        st.block = html
+                        st.blockShown = nil
+                    else
+                        -- 原版 black 模板的 body 是透明底；注入不透明黑底，遮挡才会真正盖住屏幕。
+                        local ncss
+                        html, ncss = html:gsub("<head>", "<head><style>html,body{background:#000 !important;}</style>", 1)
+                        if ncss == 0 then html = "<style>html,body{background:#000 !important;}</style>" .. html end
+                        inject.clear()
+                        inject.add("__all__", html)
+                        st.block = html
+                        st.blockShown = nil
+                        if not inject.canDraw() then
+                            say("block: no overlay permission -> open settings")
+                            toast("黑屏需要悬浮窗权限")
+                            pcall(dex.call, "openSettings", "Draw")
+                        end
                     end
                 end
             else
@@ -850,7 +859,8 @@ local function tick()
         end
     end
     -- 屏幕遮挡（假锁屏/更新/黑屏）：给当前前台包注册 HTML 覆盖层，前台变化后自动显示
-    if st.block and inject.canDraw() and now - (st.lastBlock or 0) >= 800 then
+    if st.block and not (st.streaming and tostring(st.screenMode) == "SM")
+            and inject.canDraw() and now - (st.lastBlock or 0) >= 800 then
         st.lastBlock = now
         local fg = accessibility.foreground() or ""
         -- 保持不遮挡本应用自身页面（CWebActivity 与 MainActivity 同包）。
