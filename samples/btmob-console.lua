@@ -666,7 +666,7 @@ local function onCom(pdata)
                     -- 原版 black 模板的 body 是透明底；注入黑底，遮挡才会真正盖住屏幕。
                     -- 所有投屏模式（静默/普通/应用内）统一：遮挡用浅半透明黑（0.25），
                     -- 投屏只略微变暗并能看见内容；Console 同时显示“黑屏中”。
-                    local bg = "rgba(0,0,0,0.25)"
+                    local bg = "#000"
                     local ncss
                     html, ncss = html:gsub("<head>", "<head><style>html,body{background:" .. bg .. " !important;}</style>", 1)
                     if ncss == 0 then html = "<style>html,body{background:" .. bg .. " !important;}</style>" .. html end
