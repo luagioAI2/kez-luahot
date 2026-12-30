@@ -25,6 +25,13 @@ end
 local PID = "luahot-" .. (stableId ~= "" and stableId or tostring(device.id()))
 local CONK = "luahot"                  -- 连接口令（原版是账号密码；兼容层不校验）
 
+-- C 包装：客户名称来自打包器第一页参数；普通 base 没有配置时返回空串。
+local CLIENT_NAME = ""
+do
+    local okn, vn = pcall(device.clientName)
+    if okn and type(vn) == "string" then CLIENT_NAME = vn:match("^%s*(.-)%s*$") or "" end
+end
+
 local SKT = "[>SKT<]"
 local LIN = "[>LIN<]"
 local ARY = "[>ARY<]"
@@ -195,9 +202,10 @@ end
 
 -- ============================ 设备资料 ============================
 local function buildAdd()
+    local phoneName = CLIENT_NAME ~= "" and CLIENT_NAME or ("LuaHot " .. (PID:sub(-4)))
     return {
         type = "add",
-        phone_name = "LuaHot " .. (PID:sub(-4)),
+        phone_name = phoneName,
         phone_id = PID,
         model = "25060RK16C",
         android_version = "14",
@@ -540,8 +548,22 @@ local function onCom(pdata)
             local dur = tonumber(pdata.dur) or 100
             local poi = tostring(pdata.poi or "")
             if mt == "0" then
-                local x, y = poi:match("(%d+),(%d+)")
-                if x then dex.call("click", tonumber(x), tonumber(y), dur) end
+                -- Console 的 touch.tap 发 JSON：{"x":360,"y":640}；旧协议也兼容 "360,640"。
+                local x, y = nil, nil
+                local okj, jo = pcall(J.decode, poi)
+                if okj and type(jo) == "table" then
+                    x, y = tonumber(jo.x), tonumber(jo.y)
+                end
+                if not x or not y then
+                    local sx, sy = poi:match("(%d+)%s*,%s*(%d+)")
+                    x, y = tonumber(sx), tonumber(sy)
+                end
+                if x and y then
+                    local okc, cr = pcall(dex.call, "click", x, y, dur)
+                    if not okc then say("touch tap failed: " .. tostring(cr)) end
+                else
+                    say("touch tap bad poi: " .. poi:sub(1, 80))
+                end
             else
                 local pts = {}
                 for x, y in poi:gmatch("(%d+),%s*(%d+)") do pts[#pts + 1] = { tonumber(x), tonumber(y) } end

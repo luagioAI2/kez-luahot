@@ -511,6 +511,13 @@ public class LuaEngine {
                 }
             }
         });
+        // C 包装构建时写入第一页参数的客户名称；普通 base 没有 C 配置时返回空串。
+        device.set("clientName", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(CWebActivity.configString(appContext, "clientname"));
+            }
+        });
         device.set("now", new ZeroArgFunction() {
             @Override
             public LuaValue call() {
