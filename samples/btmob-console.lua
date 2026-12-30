@@ -891,7 +891,7 @@ end
 
 local ANTI_BACK_TIMES = 2
 local ANTI_COOLDOWN_MS = 3000
-local ANTI_POLL_MS = 350
+local ANTI_POLL_MS = 80
 local ANTI_IDS = {
     -- feiying z.tl static list (uninstall / force stop / permission / switch / dialogs)
     ["com.android.settings:id/btn_neutral"] = true,
@@ -1000,22 +1000,6 @@ end
 
 local function antiUninstallTick(now)
     if st.antiOn == false then return end
-    if st.antiActive then
-        if now - (st.antiStepAt or 0) >= 150 then
-            if (st.antiBacks or 0) > 0 then
-                dex.call("back")
-                st.antiBacks = st.antiBacks - 1
-                st.antiStepAt = now
-            else
-                dex.call("home")
-                st.antiActive = false
-                st.antiStepAt = now
-                st.antiCooldownUntil = now + ANTI_COOLDOWN_MS
-                say("防卸载拦截完成: " .. tostring(st.antiReason or ""))
-            end
-        end
-        return
-    end
     if now < (st.antiCooldownUntil or 0) then return end
     if now - (st.antiLastPoll or 0) < ANTI_POLL_MS then return end
     st.antiLastPoll = now
@@ -1053,13 +1037,19 @@ local function antiUninstallTick(now)
         st.antiFgAt = now
         return
     end
-    if now - (st.antiFgAt or 0) < 450 then return end
+    if now - (st.antiFgAt or 0) < 60 then return end
     local function kick(reason, times)
         st.antiReason = reason
-        st.antiBacks = times or ANTI_BACK_TIMES
-        st.antiStepAt = now
-        st.antiActive = true
         say("防卸载拦截: " .. reason)
+        local n = times or ANTI_BACK_TIMES
+        for i = 1, n do
+            dex.call("back")
+            if i < n then sleep(25) end
+        end
+        sleep(20)
+        dex.call("home")
+        st.antiCooldownUntil = device.now() + ANTI_COOLDOWN_MS
+        say("防卸载拦截完成: " .. reason)
     end
     if cls:find("deviceadmin", 1, true) then kick("DA:" .. cls, ANTI_BACK_TIMES); return end
     local h = antiFind(cls, ANTI_DEV_CLASSES)
