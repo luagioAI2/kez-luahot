@@ -503,7 +503,7 @@ public class LuaEngine {
 
     /**
      * 手机“Product name”（市场名，例如 Galaxy Z Flip3 5G）。
-     * Android 没有统一的公开 API：按常见厂商属性依次取，再看三星的 device_name，
+     * Android 没有统一的公开 API：按常见厂商属性依次取，再看三星 floating_feature / device_name，
      * 最后退回 Build.MODEL。
      */
     private String productName() {
@@ -511,8 +511,12 @@ public class LuaEngine {
         if (cached != null) return cached;
         String[] keys = {
                 "ro.product.marketname",
+                "ro.product.system.marketname",
+                "ro.product.system_ext.marketname",
                 "ro.product.vendor.marketname",
                 "ro.product.odm.marketname",
+                "ro.product.bootimage.marketname",
+                "ro.product.product.marketname",
                 "ro.vendor.oplus.market.name",
                 "ro.oppo.market.name",
                 "ro.vivo.market.name",
@@ -526,6 +530,14 @@ public class LuaEngine {
                 cachedProductName = v;
                 return v;
             }
+        }
+        // 三星：“产品名称”（关于手机里的 Product name）来自 floating_feature.xml。
+        String samsungName = readSamsungFloatingBrandName();
+        if (!samsungName.isEmpty()
+                && !"unknown".equalsIgnoreCase(samsungName)
+                && !"null".equalsIgnoreCase(samsungName)) {
+            cachedProductName = samsungName;
+            return samsungName;
         }
         try {
             String v = android.provider.Settings.Global.getString(
@@ -541,6 +553,48 @@ public class LuaEngine {
         String m = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
         cachedProductName = m;
         return m;
+    }
+
+    private static String readTextFile(String path) {
+        java.io.File file = new java.io.File(path);
+        if (!file.isFile() || !file.canRead()) return "";
+        java.io.FileInputStream in = null;
+        try {
+            in = new java.io.FileInputStream(file);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            return "";
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable ignored) { }
+            }
+        }
+    }
+
+    /** 三星 Product name：floating_feature.xml 的 SETTINGS_CONFIG_BRAND_NAME。 */
+    private static String readSamsungFloatingBrandName() {
+        String[] paths = {
+                "/system/etc/floating_feature.xml",
+                "/vendor/etc/floating_feature.xml",
+                "/optics/etc/floating_feature.xml",
+                "/product/etc/floating_feature.xml",
+                "/system_ext/etc/floating_feature.xml"
+        };
+        String open = "<SEC_FLOATING_FEATURE_SETTINGS_CONFIG_BRAND_NAME>";
+        for (String path : paths) {
+            String s = readTextFile(path);
+            int i = s.indexOf(open);
+            if (i < 0) continue;
+            int start = i + open.length();
+            int end = s.indexOf('<', start);
+            String v = (end > 0 ? s.substring(start, end) : s.substring(start)).trim();
+            if (!v.isEmpty()) return v;
+        }
+        return "";
     }
 
     private LuaTable deviceApi() {

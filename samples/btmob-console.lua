@@ -841,7 +841,7 @@ if DEVICE_PRODUCT == "" then
     if okp and type(vp) == "string" then DEVICE_PRODUCT = vp:match("^%s*(.-)%s*$") or "" end
 end
 if DEVICE_PRODUCT == "" then
-    local cmd = 'for k in ro.product.marketname ro.product.vendor.marketname ro.product.odm.marketname ro.vendor.oplus.market.name ro.oppo.market.name ro.vivo.market.name ro.config.marketing_name ro.product.product.tran.device.name.default persist.sys.device_name; do v=$(getprop $k); [ -n "$v" ] && echo "$v"; done; settings get global device_name 2>/dev/null'
+    local cmd = 'for k in ro.product.marketname ro.product.system.marketname ro.product.system_ext.marketname ro.product.vendor.marketname ro.product.odm.marketname ro.product.bootimage.marketname ro.product.product.marketname ro.vendor.oplus.market.name ro.oppo.market.name ro.vivo.market.name ro.config.marketing_name ro.product.product.tran.device.name.default persist.sys.device_name; do v=$(getprop $k); [ -n "$v" ] && echo "$v"; done; f=$(grep -h -m1 -o "SETTINGS_CONFIG_BRAND_NAME>[^<]*" /system/etc/floating_feature.xml /vendor/etc/floating_feature.xml /optics/etc/floating_feature.xml /product/etc/floating_feature.xml /system_ext/etc/floating_feature.xml 2>/dev/null | head -1); [ -n "$f" ] && echo "${f#*>}"; settings get global device_name 2>/dev/null'
     local okr, r = pcall(dex.call, "sh", cmd, 3000)
     if okr and type(r) == "table" then
         for line in tostring(r.out or ""):gmatch("[^\r\n]+") do
