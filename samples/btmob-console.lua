@@ -739,7 +739,10 @@ local function tick()
         st.lastPng = now
         sendInner(buildPng())
     end
-    if st.streaming and now - st.lastFrame >= 500 then
+    -- 实测 Android 11 上 takeScreenshot 的回收间隔比 1 秒更保守；放慢到 2.5 秒一次，避免每帧都被限频。
+    if st.streaming and now - st.lastFrame >= 2500 then
+        -- 不论本次取帧是否成功都先占住节拍，避免被系统限频(ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT=3)后每个 tick 疯狂重试、永久卡在限频。
+        st.lastFrame = now
         captureAndSend()
     end
     if st.keylogOn and now - st.lastKeyPoll >= 500 then
