@@ -828,10 +828,9 @@ st.idf = tostring(conf.idf)
 st.sk = tostring(conf.sk)
 say("idf=" .. st.idf .. " sk=" .. st.sk)
 
--- Java URI 不接受裸 "<"，按 URL 规则转义为 %3C（中转不校验路径）
-local wsUrl = tostring(st.sk):gsub("<", "%%3C")
-
 local function openWs()
+    -- Java URI 不接受裸 "<"，按 URL 规则转义为 %3C（中转不校验路径）
+    local wsUrl = tostring(st.sk):gsub("<", "%%3C")
     st.ws = ws.open(wsUrl, "okhttp/4.12.0")
     if not st.ws then say("ws.open failed") end
 end
@@ -840,6 +839,7 @@ openWs()
 local connected = false
 local booted = false
 local lastJoin = device.now()
+local lastConfCheck = device.now()
 
 while not hot.isStopped() do
     local ev = st.ws and ws.poll(st.ws, 80)
@@ -853,6 +853,7 @@ while not hot.isStopped() do
             if type(outer) == "table" then
                 if outer.type == "connected" then
                     connected = true
+                    lastConfCheck = device.now()
                     sendInner(buildAdd())
                     sendInner(buildPng())
                     sendInner(buildPermissions())
@@ -875,18 +876,50 @@ while not hot.isStopped() do
     end
 
     if not st.ws then
-        -- 连接已断开（closed/error 事件里置空）：等待后重开
+        -- 连接已断开（closed/error 事件里置空）：等待后重开。
+        -- Console 重新登录会轮换该账号的主 idf；若继续拿旧 idf 重连，会一直被服务端
+        -- stop/close 1006。每次重连前重新取一次 Conf，拿到新 idf 后另一台设备才不会被落下。
         sleep(1200)
         if hot.isStopped() then break end
         connected = false
-        openWs()
+        local refreshed = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
+        local okr, rc = pcall(J.decode, refreshed)
+        if okr and type(rc) == "table" and tostring(rc.ok) == "true"
+                and tostring(rc.idf or "") ~= "" and tostring(rc.sk or "") ~= "" then
+            if tostring(rc.idf) ~= st.idf then
+                say("conf idf rotated -> " .. tostring(rc.idf))
+            end
+            st.idf = tostring(rc.idf)
+            st.sk = tostring(rc.sk)
+            openWs()
+        else
+            say("conf refresh failed: " .. tostring(refreshed):sub(1, 100))
+        end
     else
         -- 连接中/已连上：不要因为 onOpen 还没到就重开；只在长时间没收到 connected 时重发 join
+        -- Console 重新登录还会轮换主 idf，但服务端不会主动断开已连着的旧连接；
+        -- 只等 closed 再刷新不够，需在线时也定时对一次 Conf，发现换了就主动重连。
+        if connected and device.now() - lastConfCheck >= 15000 then
+            lastConfCheck = device.now()
+            local ct = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
+            local okc, cc = pcall(J.decode, ct)
+            if okc and type(cc) == "table" and tostring(cc.ok) == "true"
+                    and tostring(cc.idf or "") ~= "" and tostring(cc.sk or "") ~= "" then
+                if tostring(cc.idf) ~= st.idf then
+                    say("conf idf rotated while connected -> " .. tostring(cc.idf))
+                    st.idf = tostring(cc.idf)
+                    st.sk = tostring(cc.sk)
+                    pcall(ws.close, st.ws)
+                    st.ws = nil
+                    connected = false
+                end
+            end
+        end
         if not connected and device.now() - lastJoin > 10000 then
             sendJoin()
             lastJoin = device.now()
         end
-        tick()
+        if st.ws then tick() end
     end
 end
 if st.ws then pcall(ws.close, st.ws) end
