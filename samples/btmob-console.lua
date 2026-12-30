@@ -954,9 +954,12 @@ local ANTI_WORDS = {
     "重置应用偏好设置", "重置无障碍设置",
 }
 local ANTI_DEV_WORDS = {
-    "开发者选项", "开发者模式", "开发人员选项", "developer options", "development settings",
+    "使用“开发者选项”", "使用开发者选项", "使用\"开发者选项\"",
+    "不锁定屏幕", "充电时屏幕不会休眠",
     "usb 调试", "usb调试", "usb debugging", "无线调试", "wireless debugging",
     "撤销 usb 调试授权", "revoke usb debugging authorizations",
+    "oem 解锁", "oem解锁", "oem unlocking", "不保留活动", "don\'t keep activities",
+    "后台进程限制", "background process limit", "强制进行 gpu 渲染",
 }
 local ANTI_ACCESS_WORDS = {
     "无障碍服务", "无障碍设置", "已安装的服务", "已下载的服务", "已安装的应用",
