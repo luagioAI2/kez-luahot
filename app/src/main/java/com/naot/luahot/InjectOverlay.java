@@ -206,6 +206,8 @@ final class InjectOverlay {
             public void run() {
                 if (webView == null || overlayParams == null || windowManager == null) return;
                 try {
+                    // 两个 flag 都需要：NOT_FOCUSABLE 让下层应用成为 dispatchGesture 的目标，
+                    // NOT_TOUCHABLE 让手势/点击穿透 overlay。系统会临时把 alpha 压到0.8，所以只在手势期间开启。
                     if (pass) overlayParams.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
                     else overlayParams.flags &= ~(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE

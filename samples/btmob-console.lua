@@ -591,7 +591,7 @@ local function blockLiftStart()
         if inject.passThrough then
             -- 新 base：只把当前遮挡窗口设为不接收触摸，画面仍保持黑屏，不再 hide/show 闪烁。
             inject.passThrough(true)
-            sleep(40)
+            sleep(150)
             say("block passThrough on")
             return true
         end
@@ -605,7 +605,9 @@ end
 
 local function blockLiftEnd(lift, waitMs)
     if not lift then return end
-    sleep(tonumber(waitMs) or 160)
+    -- dex.call(click/swipe) 已同步等待 GestureResultCallback.onCompleted；不再多等，
+    -- 长时间保持 NOT_TOUCHABLE 会让 WindowManager 的 alpha=0.8 持续太久（整屏发白/闪烁）。
+    sleep(40)
     if lift == true then inject.passThrough(false); say("block passThrough off") else inject.show(lift) end
 end
 
