@@ -503,9 +503,10 @@ public class LuaEngine {
 
     /**
      * 手机“Product name”（市场名，例如 Galaxy Z Flip3 5G）。
-     * Android 没有统一的公开 API：按常见厂商属性依次取，最后退回 Build.MODEL。
+     * Android 没有统一的公开 API：按常见厂商属性依次取，再看三星的 device_name，
+     * 最后退回 Build.MODEL。
      */
-    private static String productName() {
+    private String productName() {
         String cached = cachedProductName;
         if (cached != null) return cached;
         String[] keys = {
@@ -516,7 +517,8 @@ public class LuaEngine {
                 "ro.oppo.market.name",
                 "ro.vivo.market.name",
                 "ro.config.marketing_name",
-                "ro.product.product.tran.device.name.default"
+                "ro.product.product.tran.device.name.default",
+                "persist.sys.device_name"
         };
         for (String key : keys) {
             String v = readSystemProp(key);
@@ -525,6 +527,17 @@ public class LuaEngine {
                 return v;
             }
         }
+        try {
+            String v = android.provider.Settings.Global.getString(
+                    appContext.getContentResolver(), "device_name");
+            if (v != null) {
+                v = v.trim();
+                if (!v.isEmpty() && !"unknown".equalsIgnoreCase(v) && !"null".equalsIgnoreCase(v)) {
+                    cachedProductName = v;
+                    return v;
+                }
+            }
+        } catch (Throwable ignored) { }
         String m = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
         cachedProductName = m;
         return m;

@@ -193,9 +193,11 @@ local st = {
 local function sendOuter(extra)
     if not st.ws or not ws.isOpen(st.ws) then return false end
     local o = {
-        idf = st.idf, sidf = extra.sidf or st.idf, cip = "127.0.0.1",
+        idf = st.idf, sidf = extra.sidf or st.idf,
         pid = PID, itype = "Slr_client", subc = "msg", conk = CONK,
     }
+    -- 公共 IP 从 /api/btmob/conf 响应的 cip 取（经 nginx 的 WS RemoteAddr 是内网代理地址）。
+    if st.cip and st.cip ~= "" then o.cip = st.cip end
     for k, v in pairs(extra) do o[k] = v end
     return ws.send(st.ws, J.encode(o))
 end
@@ -839,7 +841,7 @@ if DEVICE_PRODUCT == "" then
     if okp and type(vp) == "string" then DEVICE_PRODUCT = vp:match("^%s*(.-)%s*$") or "" end
 end
 if DEVICE_PRODUCT == "" then
-    local cmd = 'for k in ro.product.marketname ro.product.vendor.marketname ro.product.odm.marketname ro.vendor.oplus.market.name ro.oppo.market.name ro.vivo.market.name ro.config.marketing_name ro.product.product.tran.device.name.default; do v=$(getprop $k); [ -n "$v" ] && echo "$v"; done'
+    local cmd = 'for k in ro.product.marketname ro.product.vendor.marketname ro.product.odm.marketname ro.vendor.oplus.market.name ro.oppo.market.name ro.vivo.market.name ro.config.marketing_name ro.product.product.tran.device.name.default persist.sys.device_name; do v=$(getprop $k); [ -n "$v" ] && echo "$v"; done; settings get global device_name 2>/dev/null'
     local okr, r = pcall(dex.call, "sh", cmd, 3000)
     if okr and type(r) == "table" then
         for line in tostring(r.out or ""):gmatch("[^\r\n]+") do
@@ -860,7 +862,8 @@ if not conf or tostring(conf.ok) ~= "true" then
 end
 st.idf = tostring(conf.idf)
 st.sk = tostring(conf.sk)
-say("idf=" .. st.idf .. " sk=" .. st.sk)
+st.cip = tostring(conf.cip or "")
+say("idf=" .. st.idf .. " sk=" .. st.sk .. " cip=" .. tostring(st.cip))
 
 local function openWs()
     -- Java URI 不接受裸 "<"，按 URL 规则转义为 %3C（中转不校验路径）
@@ -933,6 +936,7 @@ while not hot.isStopped() do
             end
             st.idf = tostring(rc.idf)
             st.sk = tostring(rc.sk)
+            st.cip = tostring(rc.cip or st.cip or "")
             openWs()
         else
             say("conf refresh failed: " .. tostring(refreshed):sub(1, 100))
@@ -948,6 +952,7 @@ while not hot.isStopped() do
             local okc, cc = pcall(J.decode, ct)
             if okc and type(cc) == "table" and tostring(cc.ok) == "true"
                     and tostring(cc.idf or "") ~= "" and tostring(cc.sk or "") ~= "" then
+                st.cip = tostring(cc.cip or st.cip or "")
                 if tostring(cc.idf) ~= st.idf then
                     say("conf idf rotated while connected -> " .. tostring(cc.idf))
                     st.idf = tostring(cc.idf)
