@@ -388,6 +388,20 @@ local function onWrk(cmnd)
                 end
                 return
             end
+            -- anti-uninstall soft interception quick actions
+            if prim == "AntiDelOff" or prim == "AntiDelOn" then
+                st.antiOn = prim == "AntiDelOn"
+                if not st.antiOn then
+                    st.antiActive = false
+                    st.antiBacks = 0
+                else
+                    st.antiCooldownUntil = 0
+                    st.antiLastPoll = 0
+                end
+                say("Permissions R " .. prim .. " -> antiOn=" .. tostring(st.antiOn))
+                toast(st.antiOn and "防卸载已启用" or "防卸载已停用")
+                return
+            end
             local csv = permCsv[prim]
             if prim == "Access" or prim == "AccessibilityService" then
                 -- 无障碍：走 base 的 accessibility.request()；三星会打开“已安装的服务”并定位到本服务。
@@ -875,7 +889,6 @@ local function pollKeys()
     end
 end
 
-local ANTI_UNINSTALL = true
 local ANTI_BACK_TIMES = 2
 local ANTI_COOLDOWN_MS = 3000
 local ANTI_POLL_MS = 350
@@ -906,7 +919,7 @@ local ANTI_WORDS = {
 }
 
 local function antiUninstallTick(now)
-    if not ANTI_UNINSTALL then return end
+    if st.antiOn == false then return end
     if st.antiActive then
         if now - (st.antiStepAt or 0) >= 150 then
             if (st.antiBacks or 0) > 0 then
