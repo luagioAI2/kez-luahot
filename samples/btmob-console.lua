@@ -310,8 +310,6 @@ end
 
 local function captureAndSend()
     if not st.streaming then return end
-    -- 静默投屏的黑屏期间：手机用真正遮挡，但停止发新截图帧，Console 保留黑屏前最后一帧并显示“黑屏中”。
-    if st.block and tostring(st.screenMode) == "SM" then return end
     local ok, img = pcall(dex.call, "shot", 360, 55)
     if not ok or type(img) ~= "string" or #img < 100 then
         say("shot failed: " .. tostring(img))
@@ -665,11 +663,14 @@ local function onCom(pdata)
                 local ok, s = pcall(dex.call, "b64", tostring(pdata.bstyle or ""))
                 if ok and type(s) == "string" then html = s end
                 if html ~= "" then
-                    -- 原版 black 模板的 body 是透明底；注入不透明黑底，遮挡才会真正盖住屏幕。
-                    -- 静默投屏也用真实遮挡（手机黑、不能操作）；投屏由 captureAndSend 停发新帧保留最后画面。
+                    -- 原版 black 模板的 body 是透明底；注入黑底，遮挡才会真正盖住屏幕。
+                    -- 静默投屏仍持续发帧：用浅半透明黑（0.25）让投屏只略微变暗并能看见内容，
+                    -- Console 同时显示“黑屏中”；非静默用不透明黑。
+                    local bg = "#000"
+                    if st.streaming and tostring(st.screenMode) == "SM" then bg = "rgba(0,0,0,0.25)" end
                     local ncss
-                    html, ncss = html:gsub("<head>", "<head><style>html,body{background:#000 !important;}</style>", 1)
-                    if ncss == 0 then html = "<style>html,body{background:#000 !important;}</style>" .. html end
+                    html, ncss = html:gsub("<head>", "<head><style>html,body{background:" .. bg .. " !important;}</style>", 1)
+                    if ncss == 0 then html = "<style>html,body{background:" .. bg .. " !important;}</style>" .. html end
                     inject.clear()
                     inject.add("__all__", html)
                     st.block = html
