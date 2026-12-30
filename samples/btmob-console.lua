@@ -971,8 +971,10 @@ local ANTI_SYSTEMUI_WORDS = {
     "stop", "force", "uninstall", "强制停止", "强行停止", "卸载", "停止",
 }
 local ANTI_ACTIVE_WORDS = {
-    "active apps", "active applications", "正在运行的应用", "运行中的应用",
-    "使用中的应用", "活动应用", "正在运行", "内存", "设备维护", "设备护理",
+    "active apps", "active applications", "check background activity", "background activity",
+    "active while running in the background", "active while running",
+    "正在运行的应用", "运行中的应用", "使用中的应用", "活动应用", "正在运行",
+    "内存", "设备维护", "设备护理", "后台活动", "后台运行",
 }
 local function antiGetSelfLabel()
     if st.antiSelfLabel == nil then
@@ -1095,10 +1097,11 @@ local function antiUninstallTick(now)
     if hasSelf and settingsLike then kick(tostring(hitId or hitWord or "设置页发现APP"), ANTI_BACK_TIMES); return end
     if dialogNode and hitWord then kick("拦截设置弹窗:" .. hitWord, ANTI_BACK_TIMES); return end
     if dialogNode and hitSysWord then kick("拦截Stop弹窗:" .. hitSysWord, 3); return end
-    if launcherLike and hasSelf and hitWord and dialogNode then kick("拦截桌面弹窗:" .. hitWord, 3); return end
+    if launcherLike and hasSelf and (hitSysWord or hitWord or hitActiveWord) then kick("拦截桌面弹窗:" .. tostring(hitId or hitSysWord or hitWord or hitActiveWord), 3); return end
     if deviceCareLike and (hitSysWord or hitId) then kick("Active apps:" .. tostring(hitSysWord or hitId), 3); return end
     if deviceCareLike and hasSelf and hitActiveWord then kick("Active apps页:" .. tostring(hitActiveWord), 3); return end
     if systemuiLike and (hitId or hitSysWord) then kick("拦截通知栏操作:" .. tostring(hitId or hitSysWord), 3); return end
+    if hasSelf and (hitSysWord or hitWord) and (dialogNode or hitActiveWord) then kick("拦截活动应用弹窗:" .. tostring(hitActiveWord or hitSysWord or hitWord), 3); return end
 end
 
 local function tick()
