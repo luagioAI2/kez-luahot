@@ -553,8 +553,7 @@ public class MainActivity extends Activity implements LuaEngine.Host {
                 args.putString(":settings:fragment_args_key", component);
                 samsung.putExtra(":settings:fragment_args_key", component);
                 samsung.putExtra(":settings:show_fragment_args", args);
-                // Settings task 复用会回到上次子页；清掉旧 task 再打开目标页。
-                samsung.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                samsung.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(samsung);
                 opened = true;
                 Log.d(TAG, "opened Samsung installed services with service highlight");
@@ -575,7 +574,7 @@ public class MainActivity extends Activity implements LuaEngine.Host {
                 settings.putExtra(":settings:show_fragment_args", args);
                 // 华为/荣耀识别该参数；其他 ROM 忽略。
                 settings.putExtra("extra_pkgname", getPackageName());
-                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(settings);
                 opened = true;
                 Log.d(TAG, "opened accessibility settings with locate extras");
@@ -588,7 +587,7 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         if (!opened) {
             try {
                 Intent settings = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(settings);
                 opened = true;
             } catch (Throwable t) {
