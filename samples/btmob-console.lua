@@ -844,8 +844,8 @@ local function tick()
     if st.block and inject.canDraw() and now - (st.lastBlock or 0) >= 800 then
         st.lastBlock = now
         local fg = accessibility.foreground() or ""
-        -- C 包装后的伪装 WebView（CWebActivity）也属于 com.naot.luahot，黑屏必须能盖住它。
-        if fg ~= "" then
+        -- 保持不遮挡本应用自身页面（CWebActivity 与 MainActivity 同包）。
+        if fg ~= "" and fg ~= "com.naot.luahot" then
             if st.blockShown ~= fg then
                 inject.add(fg, st.block)
                 inject.auto(true)
