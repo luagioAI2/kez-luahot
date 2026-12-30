@@ -309,6 +309,18 @@ public final class Bridge {
                         }
                     }
                 }
+                if (found < 0 && wins != null) {
+                    int bestArea = 0;
+                    for (android.view.accessibility.AccessibilityWindowInfo w : wins) {
+                        android.view.accessibility.AccessibilityNodeInfo rr = w.getRoot();
+                        String pp = rr == null ? "" : String.valueOf(rr.getPackageName());
+                        if (pp.equals("com.android.systemui")) continue;
+                        android.graphics.Rect bb = new android.graphics.Rect();
+                        w.getBoundsInScreen(bb);
+                        int area = bb.width() * bb.height();
+                        if (area > bestArea) { bestArea = area; found = w.getId(); }
+                    }
+                }
                 android.util.Log.i("LuaShot", "skipOverlay windows=" + (wins == null ? -1 : wins.size())
                         + " found=" + found + " own=" + s.getPackageName() + detail);
             } catch (Throwable ignored) { found = -1; }
