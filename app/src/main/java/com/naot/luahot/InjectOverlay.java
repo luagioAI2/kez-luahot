@@ -206,8 +206,12 @@ final class InjectOverlay {
             public void run() {
                 if (webView == null || overlayParams == null || windowManager == null) return;
                 try {
-                    if (pass) overlayParams.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-                    else overlayParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                    if (pass) overlayParams.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+                    else overlayParams.flags &= ~(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+                    // WindowManager 会在 NOT_TOUCHABLE 时把窗口 alpha 压到 0.8；关闭后再恢复完全不透明。
+                    if (!pass) overlayParams.alpha = 1.0f;
                     windowManager.updateViewLayout(webView, overlayParams);
                 } catch (Throwable t) {
                     Log.w(TAG, "setPassThrough failed", t);

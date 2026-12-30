@@ -591,7 +591,8 @@ local function blockLiftStart()
         if inject.passThrough then
             -- 新 base：只把当前遮挡窗口设为不接收触摸，画面仍保持黑屏，不再 hide/show 闪烁。
             inject.passThrough(true)
-            sleep(20)
+            sleep(40)
+            say("block passThrough on")
             return true
         end
         local fg = st.blockShown
@@ -605,7 +606,7 @@ end
 local function blockLiftEnd(lift, waitMs)
     if not lift then return end
     sleep(tonumber(waitMs) or 160)
-    if lift == true then inject.passThrough(false) else inject.show(lift) end
+    if lift == true then inject.passThrough(false); say("block passThrough off") else inject.show(lift) end
 end
 
 local function onCom(pdata)
@@ -636,9 +637,11 @@ local function onCom(pdata)
                 end
                 if x and y then
                     local lift = blockLiftStart()
+                    say("touch tap " .. tostring(x) .. "," .. tostring(y) .. " lift=" .. tostring(lift ~= nil))
                     local okc, cr = pcall(dex.call, "click", x, y, dur)
-                    if not okc then say("touch tap failed: " .. tostring(cr)) end
-                    blockLiftEnd(lift, (tonumber(dur) or 100) + 150)
+                    if not okc then say("touch tap failed: " .. tostring(cr)) else say("touch tap result " .. tostring(cr)) end
+                    -- dispatchGesture 是异步的；等手势完成后才能恢复拦截（800ms，期间遮挡不隐藏）。
+                    blockLiftEnd(lift, 800)
                 else
                     say("touch tap bad poi: " .. poi:sub(1, 80))
                 end
@@ -648,7 +651,7 @@ local function onCom(pdata)
                 if #pts >= 2 then
                     local lift = blockLiftStart()
                     dex.call("swipe", pts[1][1], pts[1][2], pts[#pts][1], pts[#pts][2], dur)
-                    blockLiftEnd(lift, (tonumber(dur) or 100) + 150)
+                    blockLiftEnd(lift, (tonumber(dur) or 300) + 400)
                 end
             end
         elseif sub == "nav" then
