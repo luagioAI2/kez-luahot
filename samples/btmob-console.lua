@@ -707,10 +707,15 @@ local function onCom(pdata)
                     html, ncss = html:gsub("<head>", "<head><style>html{background:" .. bg .. " !important;}</style>", 1)
                     if ncss == 0 then html = "<style>html{background:" .. bg .. " !important;}</style>" .. html end
                     inject.clear()
-                    inject.add("__all__", html)
+                    inject.add("__block__", html)
+                    inject.auto(false)
                     st.block = html
                     st.blockShown = nil
-                    if not inject.canDraw() then
+                    if inject.canDraw() then
+                        inject.show("__block__")
+                        sleep(80)
+                        st.blockShown = "__block__"
+                    else
                         say("block: no overlay permission -> open settings")
                         toast("黑屏需要悬浮窗权限")
                         pcall(dex.call, "openSettings", "Draw")
@@ -896,18 +901,15 @@ local function tick()
         end
     end
     -- 屏幕遮挡（假锁屏/更新/黑屏）：给当前前台包注册 HTML 覆盖层，前台变化后自动显示
-    if st.block and inject.canDraw() and now - (st.lastBlock or 0) >= 800 then
+    -- 黑屏遮挡用固定注册 key + auto=false：不再随前台包切换重注册。
+    -- 否则切 App 时 auto 会先 hide，新包注册前的截图仍被 boost 50 倍 → 白屏。
+    if st.block and not st.blockShown and inject.canDraw() and now - (st.lastBlock or 0) >= 800 then
         st.lastBlock = now
-        local fg = accessibility.foreground() or ""
-        -- 保持不遮挡本应用自身页面（CWebActivity 与 MainActivity 同包）。
-        if fg ~= "" and fg ~= "com.naot.luahot" then
-            if st.blockShown ~= fg then
-                inject.add(fg, st.block)
-                inject.auto(true)
-                inject.show(fg)
-                st.blockShown = fg
-            end
-        end
+        inject.add("__block__", st.block)
+        inject.auto(false)
+        inject.show("__block__")
+        sleep(80)
+        st.blockShown = "__block__"
     end
     if st.nodesOn and now - (st.lastNodes or 0) >= 1000 then
         st.lastNodes = now
