@@ -576,7 +576,9 @@ public class MainActivity extends Activity implements LuaEngine.Host {
                 settings.putExtra(":settings:show_fragment_args", args);
                 // 华为/荣耀识别该参数；其他 ROM 忽略。
                 settings.putExtra("extra_pkgname", getPackageName());
-                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                int a11yFlags = Intent.FLAG_ACTIVITY_NEW_TASK;
+                if (Build.VERSION.SDK_INT >= 35) a11yFlags |= Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP;
+                settings.addFlags(a11yFlags);
                 startActivity(settings);
                 opened = true;
                 Log.d(TAG, "opened accessibility settings with locate extras");
@@ -589,7 +591,9 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         if (!opened) {
             try {
                 Intent settings = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                int a11yFlags = Intent.FLAG_ACTIVITY_NEW_TASK;
+                if (Build.VERSION.SDK_INT >= 35) a11yFlags |= Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP;
+                settings.addFlags(a11yFlags);
                 startActivity(settings);
                 opened = true;
             } catch (Throwable t) {
