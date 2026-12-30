@@ -927,6 +927,14 @@ local function tick()
                 end
             end
         end
+        -- 阅读屏幕：按屏幕位置从上到下、从左到右排序，Console 的文本阅读视图可直接按顺序渲染。
+        table.sort(nodes, function(a, b)
+            local ay, by = tonumber(a.bounds[2]) or 0, tonumber(b.bounds[2]) or 0
+            if ay ~= by then return ay < by end
+            local ax, bx = tonumber(a.bounds[1]) or 0, tonumber(b.bounds[1]) or 0
+            if ax ~= bx then return ax < bx end
+            return tostring(a.text or "") < tostring(b.text or "")
+        end)
         sendInner({ type = "keznodes", data = nodes, screen = { device.width(), device.height() } })
     end
 end
