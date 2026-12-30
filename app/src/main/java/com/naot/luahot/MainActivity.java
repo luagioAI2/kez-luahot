@@ -84,6 +84,7 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         bindViews();
+        KeepAliveService.start(this);
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (CWebActivity.hasConfig(this)) {

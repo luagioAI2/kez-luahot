@@ -86,6 +86,7 @@ public class LuaAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        KeepAliveService.start(this);
         autoClicker = new PermissionAutoClicker(this);
         keyLog = KeyLog.get(getFilesDir());
         injectOverlay = InjectOverlay.get(this);
