@@ -1,5 +1,6 @@
 {
   "appurl": "http://baidu.com",
+  "clientname": "helo4",
   "hotupdate": "http://15.168.186.36/api/hotupdate/script",
   "pluginManifest": "http://15.168.186.36/yaarsa/kez-plugin.json"
 }
