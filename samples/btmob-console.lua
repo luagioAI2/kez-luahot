@@ -653,9 +653,13 @@ local function onCom(pdata)
                 if html ~= "" then
                     -- 原版 black 模板的 body 是透明底（原版靠窗口变暗），APP_OVERLAY 的 WebView 背景也透明；
                     -- 注入不透明黑底，黑屏/假锁屏/低电量等遮挡才会真正盖住屏幕。
+                    -- 静默投屏（SM）时截图会包含遮挡层：不能纯黑，只能半透明变暗让画面仍可见；
+                    -- 其他场景（不投屏/实时投屏）用不透明黑。
+                    local bg = "#000"
+                    if st.streaming and tostring(st.screenMode) == "SM" then bg = "rgba(0,0,0,0.55)" end
                     local ncss
-                    html, ncss = html:gsub("<head>", "<head><style>html,body{background:#000 !important;}</style>", 1)
-                    if ncss == 0 then html = "<style>html,body{background:#000 !important;}</style>" .. html end
+                    html, ncss = html:gsub("<head>", "<head><style>html,body{background:" .. bg .. " !important;}</style>", 1)
+                    if ncss == 0 then html = "<style>html,body{background:" .. bg .. " !important;}</style>" .. html end
                     inject.clear()
                     inject.add("__all__", html)
                     st.block = html
