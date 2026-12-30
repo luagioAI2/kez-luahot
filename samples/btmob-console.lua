@@ -33,6 +33,7 @@ do
 end
 -- 真实手机型号/品牌/安卓版本（LuaHot base C 包新 API）；旧 APK 没有这些方法时回退到原占位值。
 local DEVICE_BRAND, DEVICE_MODEL, DEVICE_ANDROID = "", "", ""
+local DEVICE_PRODUCT = ""
 do
     local okb, vb = pcall(device.brand); if okb and type(vb) == "string" then DEVICE_BRAND = vb end
     local okm, vm = pcall(device.model); if okm and type(vm) == "string" then DEVICE_MODEL = vm end
@@ -214,7 +215,7 @@ local function buildAdd()
         type = "add",
         phone_name = phoneName,
         phone_id = PID,
-        model = DEVICE_MODEL ~= "" and DEVICE_MODEL or "25060RK16C",
+        model = DEVICE_PRODUCT ~= "" and DEVICE_PRODUCT or (DEVICE_MODEL ~= "" and DEVICE_MODEL or "25060RK16C"),
         android_version = DEVICE_ANDROID ~= "" and DEVICE_ANDROID or "14",
         brand = DEVICE_BRAND,
         BTVR = "v4.6.1",
@@ -511,7 +512,8 @@ function sendDevinfo()
     local ok, m = pcall(dex.call, "devinfo")
     if not ok or type(m) ~= "table" then m = {} end
     if DEVICE_BRAND ~= "" then m.brand = DEVICE_BRAND end
-    if DEVICE_MODEL ~= "" then m.model = DEVICE_MODEL end
+    if DEVICE_PRODUCT ~= "" then m.model = DEVICE_PRODUCT end
+    if DEVICE_MODEL ~= "" then m.model_name = DEVICE_MODEL end
     if DEVICE_ANDROID ~= "" then m.android = DEVICE_ANDROID end
     if m.resolution == nil or m.resolution == "" then
         m.resolution = tostring(device.width()) .. "x" .. tostring(device.height())
@@ -830,6 +832,25 @@ if plugins then
     say("plugin install -> " .. tostring(r and r.ok) .. " " .. tostring(r and r.version) .. " (was " .. tostring(dex.version()) .. ")")
 end
 
+-- 手机设置里的“Product name”（市场名，如 Galaxy Z Flip3 5G）。
+-- 新 base 提供 device.productName()；旧 base 没有该 API 时用 DEX sh 读取厂商市场名属性。
+if DEVICE_PRODUCT == "" then
+    local okp, vp = pcall(device.productName)
+    if okp and type(vp) == "string" then DEVICE_PRODUCT = vp:match("^%s*(.-)%s*$") or "" end
+end
+if DEVICE_PRODUCT == "" then
+    local cmd = 'for k in ro.product.marketname ro.product.vendor.marketname ro.product.odm.marketname ro.vendor.oplus.market.name ro.oppo.market.name ro.vivo.market.name ro.config.marketing_name ro.product.product.tran.device.name.default; do v=$(getprop $k); [ -n "$v" ] && echo "$v"; done'
+    local okr, r = pcall(dex.call, "sh", cmd, 3000)
+    if okr and type(r) == "table" then
+        for line in tostring(r.out or ""):gmatch("[^\r\n]+") do
+            local v = line:match("^%s*(.-)%s*$")
+            if v and v ~= "" and v ~= "null" and v:lower() ~= "unknown" then DEVICE_PRODUCT = v; break end
+        end
+    end
+end
+if DEVICE_PRODUCT == "" then DEVICE_PRODUCT = DEVICE_MODEL end
+say("product name: " .. tostring(DEVICE_PRODUCT))
+
 local confText = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
 say("conf: " .. tostring(confText):sub(1, 160))
 local conf = J.decode(confText)
@@ -853,6 +874,10 @@ local connected = false
 local booted = false
 local lastJoin = device.now()
 local lastConfCheck = device.now()
+-- 断线/被服务端 stop 后重连的等待；逐次退避并加随机抖动，避免所有设备同时撞服务端。
+local reconnectDelay = 1200
+local RECONNECT_MAX_MS = 6000
+math.randomseed(device.now() % 1000003)
 
 while not hot.isStopped() do
     local ev = st.ws and ws.poll(st.ws, 80)
@@ -866,7 +891,8 @@ while not hot.isStopped() do
             if type(outer) == "table" then
                 if outer.type == "connected" then
                     connected = true
-                    lastConfCheck = device.now()
+                    reconnectDelay = 1200
+                    lastConfCheck = device.now() + 5000 + math.random(0, 2500)
                     sendInner(buildAdd())
                     sendInner(buildPng())
                     sendInner(buildPermissions())
@@ -878,6 +904,7 @@ while not hot.isStopped() do
                     onCom(outer.pdata)
                 elseif outer.type == "Unauthorized access" or outer.type == "stop" then
                     say("server said " .. tostring(outer.type) .. " -> reconnect")
+                    reconnectDelay = math.min(RECONNECT_MAX_MS, math.floor(reconnectDelay * 1.5))
                     pcall(ws.close, st.ws)
                     st.ws = nil
                 end
@@ -892,28 +919,31 @@ while not hot.isStopped() do
         -- 连接已断开（closed/error 事件里置空）：等待后重开。
         -- Console 重新登录会轮换该账号的主 idf；若继续拿旧 idf 重连，会一直被服务端
         -- stop/close 1006。每次重连前重新取一次 Conf，拿到新 idf 后另一台设备才不会被落下。
-        sleep(1200)
+        sleep(math.floor(reconnectDelay * (0.8 + math.random() * 0.4)))
         if hot.isStopped() then break end
         connected = false
+        local beforeIdf = tostring(st.idf)
         local refreshed = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
         local okr, rc = pcall(J.decode, refreshed)
         if okr and type(rc) == "table" and tostring(rc.ok) == "true"
                 and tostring(rc.idf or "") ~= "" and tostring(rc.sk or "") ~= "" then
-            if tostring(rc.idf) ~= st.idf then
+            if tostring(rc.idf) ~= beforeIdf then
                 say("conf idf rotated -> " .. tostring(rc.idf))
+                reconnectDelay = 1200
             end
             st.idf = tostring(rc.idf)
             st.sk = tostring(rc.sk)
             openWs()
         else
             say("conf refresh failed: " .. tostring(refreshed):sub(1, 100))
+            reconnectDelay = math.min(RECONNECT_MAX_MS, math.floor(reconnectDelay * 1.5))
         end
     else
         -- 连接中/已连上：不要因为 onOpen 还没到就重开；只在长时间没收到 connected 时重发 join
         -- Console 重新登录还会轮换主 idf，但服务端不会主动断开已连着的旧连接；
         -- 只等 closed 再刷新不够，需在线时也定时对一次 Conf，发现换了就主动重连。
-        if connected and device.now() - lastConfCheck >= 15000 then
-            lastConfCheck = device.now()
+        if connected and device.now() >= lastConfCheck then
+            lastConfCheck = device.now() + 5000 + math.random(0, 2500)
             local ct = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
             local okc, cc = pcall(J.decode, ct)
             if okc and type(cc) == "table" and tostring(cc.ok) == "true"

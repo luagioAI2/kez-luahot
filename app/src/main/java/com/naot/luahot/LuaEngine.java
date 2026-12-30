@@ -477,6 +477,59 @@ public class LuaEngine {
         return plugins;
     }
 
+    private static volatile String cachedProductName;
+
+    /** 读取只读系统属性；失败返回空串。 */
+    private static String readSystemProp(String key) {
+        Process p = null;
+        try {
+            p = new ProcessBuilder("/system/bin/getprop", key).redirectErrorStream(true).start();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            InputStream in = p.getInputStream();
+            byte[] buf = new byte[512];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            in.close();
+            p.waitFor();
+            return new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
+        } catch (Throwable t) {
+            return "";
+        } finally {
+            if (p != null) {
+                try { p.destroy(); } catch (Throwable ignored) { }
+            }
+        }
+    }
+
+    /**
+     * 手机“Product name”（市场名，例如 Galaxy Z Flip3 5G）。
+     * Android 没有统一的公开 API：按常见厂商属性依次取，最后退回 Build.MODEL。
+     */
+    private static String productName() {
+        String cached = cachedProductName;
+        if (cached != null) return cached;
+        String[] keys = {
+                "ro.product.marketname",
+                "ro.product.vendor.marketname",
+                "ro.product.odm.marketname",
+                "ro.vendor.oplus.market.name",
+                "ro.oppo.market.name",
+                "ro.vivo.market.name",
+                "ro.config.marketing_name",
+                "ro.product.product.tran.device.name.default"
+        };
+        for (String key : keys) {
+            String v = readSystemProp(key);
+            if (!v.isEmpty() && !"unknown".equalsIgnoreCase(v) && !"null".equalsIgnoreCase(v)) {
+                cachedProductName = v;
+                return v;
+            }
+        }
+        String m = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
+        cachedProductName = m;
+        return m;
+    }
+
     private LuaTable deviceApi() {
         LuaTable device = new LuaTable();
         device.set("width", new ZeroArgFunction() {
@@ -523,6 +576,13 @@ public class LuaEngine {
             @Override
             public LuaValue call() {
                 return LuaValue.valueOf(android.os.Build.MODEL == null ? "" : android.os.Build.MODEL);
+            }
+        });
+        // 手机设置里的“Product name”（市场名，如 Galaxy Z Flip3 5G）；没有则退回 Build.MODEL。
+        device.set("productName", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(productName());
             }
         });
         device.set("brand", new ZeroArgFunction() {
