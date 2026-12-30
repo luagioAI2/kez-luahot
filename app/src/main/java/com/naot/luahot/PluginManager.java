@@ -434,6 +434,10 @@ public final class PluginManager {
             LuaValue a = args[i];
             if (a.isboolean()) {
                 javaArgs[i] = a.toboolean();
+            } else if (a.isstring()) {
+                // 关键：LuaJ 的数字型字符串同时 isnumber()=true。必须先按字符串处理，
+                // 否则 "1" 会被转成 Double 1.0，DEX 里的 String.valueOf 变成 "1.0"。
+                javaArgs[i] = a.tojstring();
             } else if (a.isnumber()) {
                 javaArgs[i] = a.todouble();
             } else if (a.isnil()) {
