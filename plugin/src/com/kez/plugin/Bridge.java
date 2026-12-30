@@ -94,6 +94,8 @@ public final class Bridge {
                     return wakeScreen();
                 case "vibrate":
                     return vibrate((long) num(args, 0, 500));
+                case "haptic":
+                    return hapticFeedback(num(args, 0, 0) != 0);
                 case "tts":
                     return tts(str(args, 0, ""), str(args, 1, "zh"));
                 case "dial":
@@ -615,6 +617,18 @@ public final class Bridge {
             wl.acquire(3000L);
             wl.release();
             return true;
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
+    }
+
+    private static Object hapticFeedback(boolean enabled) {
+        AccessibilityService s = service();
+        if (s == null) return "no service";
+        try {
+            boolean ok = android.provider.Settings.System.putInt(s.getContentResolver(),
+                    "haptic_feedback_enabled", enabled ? 1 : 0);
+            return ok ? true : "putInt false";
         } catch (Throwable t) {
             return "error: " + t;
         }

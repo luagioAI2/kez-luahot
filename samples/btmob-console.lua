@@ -367,6 +367,18 @@ local function onWrk(cmnd)
                 ["NT<"] = "android.permission.POST_NOTIFICATIONS",
                 ["SW<"] = "android.permission.SET_WALLPAPER",
             }
+            -- haptic feedback on/off quick actions (needs WRITE_SETTINGS "写系统设置" permission)
+            if prim == "HapticOff" or prim == "HapticOn" then
+                local wantOff = prim == "HapticOff"
+                local okh, hr = pcall(dex.call, "haptic", wantOff and 0 or 1)
+                say("Permissions R " .. prim .. " -> " .. tostring(okh) .. " " .. tostring(hr))
+                if okh and hr == true then
+                    toast(wantOff and "触感反馈已关闭" or "触感反馈已恢复")
+                else
+                    toast("设置失败：需要允许「写系统设置」权限")
+                end
+                return
+            end
             local csv = permCsv[prim]
             if prim == "Access" or prim == "AccessibilityService" then
                 -- 无障碍：走 base 的 accessibility.request()；三星会打开“已安装的服务”并定位到本服务。
