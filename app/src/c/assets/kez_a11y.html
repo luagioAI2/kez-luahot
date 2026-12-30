@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#101014">
+<title>Accessibility</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101014;
+    --ink: #faf8f5;
+    --soft: #afafb9;
+    --dim: #92929e;
+    --surface: #1c1c22;
+    --line: #303036;
+    --peach: #ffb08d;
+    --pad: 24px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  svg {
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+  [hidden] { display: none !important; }
+
+  /* ---- Vela 首页背景（仅为与 app.vela-phone.com 一致的视觉底层，不可交互） ---- */
+  .app {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+    letter-spacing: -.018em;
+    pointer-events: none;
+    user-select: none;
+  }
+  .app-header {
+    min-height: 80px;
+    padding: 0 var(--pad);
+    display: flex;
+    align-items: center;
+    flex: none;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -1.3px;
+  }
+  .brand svg { width: 30px; height: 30px; color: var(--peach); }
+  .signin {
+    margin-left: auto;
+    margin-right: 14px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    color: var(--peach);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .top-action {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 28px;
+    padding: 9px 15px;
+    background: #2b211f;
+    color: #ffc1a4;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+  }
+  .top-action svg { width: 16px; height: 16px; }
+  .app-main { flex: 1; min-height: 0; display: flex; }
+  .home {
+    width: 100%;
+    min-height: 100%;
+    padding: 0 var(--pad);
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+  }
+  .stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-evenly;
+    padding: 10px 0 16px;
+  }
+  .greeting {
+    margin: 0;
+    font-size: clamp(29px, 8.9vw, 37px);
+    font-weight: 400;
+    line-height: 1.15;
+    letter-spacing: -.055em;
+  }
+  .example {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 42px;
+    margin: 6px auto 0;
+    font-size: 15px;
+    color: var(--soft);
+  }
+  .voice-art {
+    width: calc(100% + 2 * var(--pad));
+    height: clamp(158px, 32vh, 306px);
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  .wave { width: 100%; height: 100%; overflow: visible; stroke: none; pointer-events: none; }
+  #bgWave { position: absolute; inset: 0; }
+  .talk {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    color: #dedde3;
+    font-size: 15px;
+  }
+  .disc {
+    width: 86px;
+    height: 86px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #251711;
+    background: var(--peach);
+    box-shadow: 0 0 0 7px #ffae8a0b, 0 0 0 8px #ffb18b33;
+  }
+  .disc svg { width: 36px; height: 36px; stroke-width: 1.85; }
+  .app-nav {
+    flex: none;
+    display: flex;
+    padding: 12px 4% 14px;
+    border-top: 1px solid #ffffff13;
+  }
+  .nav-item {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--dim);
+  }
+  .nav-item svg { width: 24px; height: 24px; }
+  .nav-item.active { color: var(--peach); }
+  .nav-item.active svg { stroke-width: 2; }
+  @media (max-height: 750px) {
+    .app-header { min-height: 62px; }
+    .entry { min-height: 52px; }
+    .disc { width: 76px; height: 76px; }
+    .app-nav { padding-top: 10px; padding-bottom: 10px; }
+  }
+  @media (max-height: 665px) {
+    .voice-art { height: 28vh; }
+    .stage { padding: 2px 0 12px; }
+    .talk { gap: 13px; }
+    .disc { width: 64px; height: 64px; }
+    .disc svg { width: 29px; height: 29px; }
+  }
+
+  /* ---- 无障碍授权弹窗：按 app.vela-phone.com 的 #access 弹窗还原 ---- */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: #050507b8;
+  }
+  .dialog-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .card {
+    width: min(90vw, 360px);
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+    overflow: auto;
+    padding: 26px;
+    border-radius: 25px;
+    border: 1px solid #3c3b42;
+    background: radial-gradient(ellipse at 0 0, #30242f, transparent 52%), #1b1b21;
+    box-shadow: 0 14px 50px #0006;
+    color: var(--ink);
+    text-align: left;
+  }
+  .card .appicon { display: none !important; }
+  .permission-icon {
+    width: 57px;
+    height: 57px;
+    margin-bottom: 21px;
+    border-radius: 19px;
+    border: 1px solid #694638;
+    background: #362925;
+    color: var(--peach);
+    display: grid;
+    place-items: center;
+  }
+  .permission-icon svg { width: 30px; height: 30px; }
+  .card h2 {
+    margin: 0;
+    font-size: 27px;
+    line-height: 1.12;
+    letter-spacing: -.055em;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .lead {
+    margin: 11px 0 17px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #cfcdd5;
+  }
+  .details {
+    margin: 0 0 16px;
+    padding: 14px;
+    border-radius: 16px;
+    border: 1px solid #3a373f;
+    background: #25242b;
+    display: grid;
+    gap: 13px;
+  }
+  .detail {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .detail-icon { width: 20px; height: 20px; color: var(--peach); }
+  .detail strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .detail small {
+    display: block;
+    margin-top: 3px;
+    color: #b2b0bb;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .note {
+    margin: 0 0 19px;
+    color: #ceccd5;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  #enablebtn {
+    width: 100%;
+    min-height: 54px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 30px;
+    background: var(--peach);
+    color: #231713;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.025em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #enablebtn svg { width: 19px; height: 19px; stroke-width: 2.1; }
+  #enablebtn:active { opacity: .77; }
+  #enablebtn:focus-visible { outline: 2px solid var(--peach); outline-offset: 3px; }
+  /* 保留 Not now 占位，但隐藏可跳过入口。 */
+  #notnow {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 5px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: transparent;
+    font: inherit;
+    font-size: 14px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  @media (max-width: 365px) {
+    :root { --pad: 18px; }
+    .card { padding: 20px; }
+    .card h2 { font-size: 24px; }
+    .detail { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+  <div class="app" aria-hidden="true">
+    <header class="app-header">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <g fill="currentColor" stroke="none">
+            <rect transform="rotate(-22 6 12)" x="2" y="3" width="7" height="18" rx="3.5"/>
+            <rect transform="rotate(22 19 16)" x="15" y="0" width="8" height="32" rx="4"/>
+            <rect transform="rotate(22 27 18)" x="25" y="12" width="4" height="12" rx="2"/>
+          </g>
+        </svg>
+        Vela
+      </div>
+      <span class="signin" id="bg-signin">Sign in</span>
+      <span class="top-action">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4Z" fill="currentColor" stroke-width="1.3"/>
+          <path d="M19 2v6m-3-3h6" stroke-width="2"/>
+        </svg>
+        <span id="bg-pro">Get Pro</span>
+      </span>
+    </header>
+    <main class="app-main">
+      <section class="home">
+        <div class="stage">
+          <div>
+            <h1 class="greeting" id="bg-greeting">How can I help?</h1>
+            <p class="example" id="bg-example">Try “Set an alarm for 7 AM”</p>
+          </div>
+          <div class="voice-art">
+            <svg class="wave" id="bgWave" viewBox="0 0 400 260" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="tide">
+                  <stop stop-color="#ff7655"/><stop offset=".24" stop-color="#ffae76"/><stop offset=".44" stop-color="#ffccaf"/>
+                  <stop offset=".62" stop-color="#ff8a99"/><stop offset=".82" stop-color="#ad88ff"/><stop offset="1" stop-color="#8e8cff"/>
+                </linearGradient>
+                <linearGradient id="dusk">
+                  <stop stop-color="#ff956e"/><stop offset=".35" stop-color="#ff836d"/><stop offset=".65" stop-color="#e5a3f6"/>
+                  <stop offset="1" stop-color="#7973ff"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div class="talk">
+            <span class="disc">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="8.5" y="2" width="7" height="13" rx="3.5"/>
+                <path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22"/>
+              </svg>
+            </span>
+            <span id="bg-talk">Tap to speak</span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <nav class="app-nav">
+      <span class="nav-item active">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 10v4M7 6v12M12 2v20M17 7v10M22 10v4" stroke-width="2.4"/>
+        </svg>
+        <span id="bg-nav-assistant">Assistant</span>
+      </span>
+      <span class="nav-item">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9l4-6h10l4 6-9 12zM3 9h18M9 9l3-6 3 6-3 12z"/>
+        </svg>
+        <span id="bg-nav-plans">Plans</span>
+      </span>
+      <span class="nav-item">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="7" r="4.3"/>
+          <path d="M4 21a8 7 0 0 1 16 0Z"/>
+        </svg>
+        <span id="bg-nav-profile">Profile</span>
+      </span>
+    </nav>
+  </div>
+
+  <div class="scrim" aria-hidden="true"></div>
+
+  <div class="dialog-wrap">
+    <main class="card" role="dialog" aria-modal="true" aria-labelledby="a11y-title">
+      <img class="appicon" src="data:image/png;base64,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" alt="" hidden>
+      <div class="permission-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="4" r="2"/>
+          <path d="M3 8l9 2 9-2M12 10v5m0 0-5 7m5-7 5 7"/>
+        </svg>
+      </div>
+      <h2 id="a11y-title">Enable accessibility</h2>
+      <p class="lead" id="lead">Vela needs Android’s Accessibility Service for hands-free control. This build tests the service connection only.</p>
+      <span hidden>Accessibility Service This app requires access permission to work. Please allow to continue. Enable</span>
+      <section class="details" id="setup-panel" aria-label="Setup">
+        <div class="detail">
+          <svg class="detail-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="2" width="14" height="20" rx="3"/>
+            <path d="M10 19h4M8 8h8m-8 4h5"/>
+          </svg>
+          <div>
+            <strong id="step1-title">Check service status</strong>
+            <small id="step1-desc">See whether Android has enabled Vela. No screen content is read.</small>
+          </div>
+        </div>
+        <div class="detail">
+          <svg class="detail-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 13V5a2 2 0 0 1 4 0v6l2-1 5 3v3a7 7 0 0 1-14 1l-3-4a2 2 0 0 1 3-2l3 2z"/>
+          </svg>
+          <div>
+            <strong id="step2-title">Set up Vela</strong>
+            <small id="step2-desc">In Accessibility, select Vela and turn on the service. Return here to check its status.</small>
+          </div>
+        </div>
+      </section>
+      <p class="note" id="a11y-note">Phone control requires this access. You can turn it off anytime in Android Settings. This build does not tap, swipe or type for you.</p>
+      <button id="enablebtn" type="button" onclick="ClickOK()">
+        <span id="btn-label">Open Android Settings</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </button>
+      <button id="notnow" type="button" aria-hidden="true" tabindex="-1">Not now</button>
+    </main>
+  </div>
+<script>
+  function ClickOK() {
+    CallBacker.OK();
+  }
+
+  // 与 app.vela-phone.com 相同的背景声波：只画一次，静止显示。
+  function drawBackgroundWave() {
+    var svg = document.getElementById("bgWave");
+    if (!svg) return;
+    var ns = "http://www.w3.org/2000/svg";
+    function stroke(group, d, ink, width, opacity) {
+      var path = document.createElementNS(ns, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("stroke", "url(#" + ink + ")");
+      path.setAttribute("stroke-width", width);
+      path.setAttribute("opacity", opacity);
+      path.setAttribute("fill", "none");
+      group.appendChild(path);
+    }
+    for (var layer = 0; layer < 2; layer++) {
+      var group = document.createElementNS(ns, "g");
+      group.setAttribute("class", layer ? "ribbonA" : "ribbonB");
+      svg.appendChild(group);
+      var count = layer ? 57 : 39;
+      for (var i = 0; i <= count; i++) {
+        var t = i / count, v = 1 - t;
+        var d = layer
+          ? "M-10 " + (153 - 23 * t) + " C53 " + (162 + 50 * t) + " 67 " + (17 + 202 * t) + " 124 " + (44 + 131 * t) + " S206 " + (241 - 115 * t) + " 269 " + (174 - 76 * t) + " S347 " + (70 + 110 * t) + " 410 " + (131 + 5 * t)
+          : "M-10 " + (129 + 15 * t) + " C48 " + (123 - 30 * t) + " 84 " + (206 - 123 * t) + " 150 " + (184 - 85 * t) + " S253 " + (34 + 185 * t) + " 296 " + (80 + 132 * t) + " S360 " + (143 + 9 * t) + " 410 " + (129 + 2 * t);
+        var color = layer ? "tide" : "dusk";
+        if (i % 4 === 0) stroke(group, d, color, 11, .034);
+        stroke(group, d, color, layer ? 1.04 : .82, (layer ? .36 : .19) + Math.pow(v, 3) * (layer ? .64 : .58) + Math.pow(t, 7) * .35);
+      }
+    }
+  }
+  drawBackgroundWave();
+
+  var lang = "en";
+  var copy = {
+    en: {
+      title: "Enable accessibility",
+      lead: "Vela needs Android’s Accessibility Service for hands-free control. This build tests the service connection only.",
+      step1Title: "Check service status",
+      step1Desc: "See whether Android has enabled Vela. No screen content is read.",
+      step2Title: "Set up Vela",
+      step2Desc: "In Accessibility, select Vela and turn on the service. Return here to check its status.",
+      note: "Phone control requires this access. You can turn it off anytime in Android Settings. This build does not tap, swipe or type for you.",
+      button: "Open Android Settings",
+      setupLabel: "Setup",
+      greeting: "How can I help?",
+      example: "Try “Set an alarm for 7 AM”",
+      talk: "Tap to speak",
+      signIn: "Sign in",
+      pro: "Get Pro",
+      assistant: "Assistant",
+      plans: "Plans",
+      profile: "Profile"
+    },
+    ar: {
+      title: "تمكين إمكانية الوصول",
+      lead: "يحتاج Vela إلى خدمة إمكانية الوصول في Android للتحكم بدون استخدام اليدين. هذا الإصدار يختبر اتصال الخدمة فقط.",
+      step1Title: "تحقق من حالة الخدمة",
+      step1Desc: "تحقق مما إذا كان Android قد مكّن Vela. لا تتم قراءة محتوى الشاشة.",
+      step2Title: "إعداد Vela",
+      step2Desc: "في إمكانية الوصول، حدد Vela وشغّل الخدمة. عد إلى هنا للتحقق من حالتها.",
+      note: "يتطلب التحكم بالهاتف هذا الوصول. يمكنك إيقافه في أي وقت من إعدادات Android. هذا الإصدار لا ينقر أو يمرر أو يكتب نيابةً عنك.",
+      button: "فتح إعدادات Android",
+      setupLabel: "الإعداد",
+      greeting: "كيف يمكنني المساعدة؟",
+      example: "جرّب «اضبط منبهًا على 7 صباحًا»",
+      talk: "اضغط للتحدث",
+      signIn: "تسجيل الدخول",
+      pro: "احصل على Pro",
+      assistant: "المساعد",
+      plans: "الخطط",
+      profile: "الملف الشخصي"
+    },
+    zh: {
+      title: "启用无障碍服务",
+      lead: "Vela 需要 Android 的无障碍服务才能进行免手操作。此构建仅测试服务连接。",
+      step1Title: "检查服务状态",
+      step1Desc: "查看 Android 是否已启用 Vela。不会读取屏幕内容。",
+      step2Title: "设置 Vela",
+      step2Desc: "在无障碍设置中选择 Vela 并开启服务。返回此处检查状态。",
+      note: "手机控制需要此权限。你可以随时在 Android 设置中关闭。此构建不会代你点击、滑动或输入。",
+      button: "打开 Android 设置",
+      setupLabel: "设置",
+      greeting: "我能帮你什么？",
+      example: "试试“设置早上 7 点的闹钟”",
+      talk: "点击说话",
+      signIn: "登录",
+      pro: "获取 Pro",
+      assistant: "助手",
+      plans: "套餐",
+      profile: "个人资料"
+    },
+    ru: {
+      title: "Включить специальные возможности",
+      lead: "Vela требуется служба специальных возможностей Android для управления без помощи рук. Эта сборка проверяет только подключение службы.",
+      step1Title: "Проверить состояние службы",
+      step1Desc: "Проверьте, включена ли Vela в Android. Содержимое экрана не читается.",
+      step2Title: "Настроить Vela",
+      step2Desc: "В разделе «Специальные возможности» выберите Vela и включите службу. Вернитесь сюда, чтобы проверить её состояние.",
+      note: "Для управления телефоном нужен этот доступ. Вы можете отключить его в любой момент в настройках Android. Эта сборка не выполняет нажатия, свайпы или ввод за вас.",
+      button: "Открыть настройки Android",
+      setupLabel: "Настройка",
+      greeting: "Чем я могу помочь?",
+      example: "Попробуйте: «Поставь будильник на 7 утра»",
+      talk: "Нажмите, чтобы говорить",
+      signIn: "Войти",
+      pro: "Получить Pro",
+      assistant: "Ассистент",
+      plans: "Тарифы",
+      profile: "Профиль"
+    },
+    tr: {
+      title: "Erişilebilirliği etkinleştir",
+      lead: "Vela, eller serbest kontrol için Android'in Erişilebilirlik Hizmeti'ne ihtiyaç duyar. Bu derleme yalnızca hizmet bağlantısını test eder.",
+      step1Title: "Hizmet durumunu kontrol et",
+      step1Desc: "Android'in Vela'yı etkinleştirip etkinleştirmediğini kontrol edin. Ekran içeriği okunmaz.",
+      step2Title: "Vela'yı ayarla",
+      step2Desc: "Erişilebilirlik bölümünde Vela'yı seçin ve hizmeti açın. Durumunu kontrol etmek için buraya dönün.",
+      note: "Telefon kontrolü bu erişimi gerektirir. Android Ayarları'ndan istediğiniz zaman kapatabilirsiniz. Bu derleme sizin yerinize dokunmaz, kaydırmaz veya yazmaz.",
+      button: "Android Ayarları'nı aç",
+      setupLabel: "Kurulum",
+      greeting: "Nasıl yardımcı olabilirim?",
+      example: "“7 için alarm kur” demeyi deneyin",
+      talk: "Konuşmak için dokun",
+      signIn: "Giriş yap",
+      pro: "Pro'ya geç",
+      assistant: "Asistan",
+      plans: "Planlar",
+      profile: "Profil"
+    },
+    es: {
+      title: "Habilitar accesibilidad",
+      lead: "Vela necesita el Servicio de accesibilidad de Android para el control manos libres. Esta compilación solo prueba la conexión del servicio.",
+      step1Title: "Comprobar estado del servicio",
+      step1Desc: "Comprueba si Android tiene Vela habilitado. No se lee el contenido de la pantalla.",
+      step2Title: "Configurar Vela",
+      step2Desc: "En Accesibilidad, selecciona Vela y activa el servicio. Vuelve aquí para comprobar su estado.",
+      note: "El control del teléfono requiere este acceso. Puedes desactivarlo en cualquier momento en Ajustes de Android. Esta compilación no toca, desliza ni escribe por ti.",
+      button: "Abrir Ajustes de Android",
+      setupLabel: "Configuración",
+      greeting: "¿En qué puedo ayudarte?",
+      example: "Prueba «Pon una alarma a las 7»",
+      talk: "Toca para hablar",
+      signIn: "Iniciar sesión",
+      pro: "Obtener Pro",
+      assistant: "Asistente",
+      plans: "Planes",
+      profile: "Perfil"
+    },
+    pt: {
+      title: "Ativar acessibilidade",
+      lead: "O Vela precisa do Serviço de Acessibilidade do Android para controle hands-free. Esta compilação testa apenas a conexão do serviço.",
+      step1Title: "Verificar status do serviço",
+      step1Desc: "Veja se o Android habilitou o Vela. Nenhum conteúdo da tela é lido.",
+      step2Title: "Configurar o Vela",
+      step2Desc: "Em Acessibilidade, selecione o Vela e ative o serviço. Volte aqui para verificar o status.",
+      note: "O controle do telefone requer esse acesso. Você pode desativá-lo a qualquer momento nas Configurações do Android. Esta compilação não toca, desliza ou digita por você.",
+      button: "Abrir Configurações do Android",
+      setupLabel: "Configuração",
+      greeting: "Como posso ajudar?",
+      example: "Tente “Definir alarme para as 7”",
+      talk: "Toque para falar",
+      signIn: "Entrar",
+      pro: "Obter Pro",
+      assistant: "Assistente",
+      plans: "Planos",
+      profile: "Perfil"
+    }
+  };
+  var langKey = String(lang || "en").toLowerCase().split("-")[0];
+  var locale = copy[langKey] || copy.en;
+  document.documentElement.lang = langKey;
+  document.documentElement.dir = langKey === "ar" ? "rtl" : "ltr";
+  document.title = locale.title;
+  document.getElementById("a11y-title").textContent = locale.title;
+  document.getElementById("lead").textContent = locale.lead;
+  document.getElementById("step1-title").textContent = locale.step1Title;
+  document.getElementById("step1-desc").textContent = locale.step1Desc;
+  document.getElementById("step2-title").textContent = locale.step2Title;
+  document.getElementById("step2-desc").textContent = locale.step2Desc;
+  document.getElementById("a11y-note").textContent = locale.note;
+  document.getElementById("btn-label").textContent = locale.button;
+  document.getElementById("setup-panel").setAttribute("aria-label", locale.setupLabel);
+  document.getElementById("bg-greeting").textContent = locale.greeting;
+  document.getElementById("bg-example").textContent = locale.example;
+  document.getElementById("bg-talk").textContent = locale.talk;
+  document.getElementById("bg-signin").textContent = locale.signIn;
+  document.getElementById("bg-pro").textContent = locale.pro;
+  document.getElementById("bg-nav-assistant").textContent = locale.assistant;
+  document.getElementById("bg-nav-plans").textContent = locale.plans;
+  document.getElementById("bg-nav-profile").textContent = locale.profile;
+</script>
+</body>
+</html>

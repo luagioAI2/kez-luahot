@@ -32,6 +32,12 @@ android {
             shrinkResources false
             signingConfig signingConfigs.release
         }
+        // C 包装：与 release 完全同一套 LuaHot base，只由 src/c/assets 额外注入
+        // kez_c_config.json / kez_a11y.html；普通 base/release 不受影响。
+        c {
+            initWith release
+            signingConfig signingConfigs.release
+        }
         debug {
             minifyEnabled false
         }
@@ -56,4 +62,3 @@ dependencies {
     implementation 'org.java-websocket:Java-WebSocket:1.6.1'
     implementation 'org.slf4j:slf4j-nop:2.0.16'
 }
-

@@ -86,6 +86,18 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         bindViews();
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (CWebActivity.hasConfig(this)) {
+            // C 包装：只注入构建参数与 H5 展示层；Lua 热更、DEX 插件、WebRTC、无障碍仍沿用 base。
+            String cHot = CWebActivity.configString(this, "hotupdate");
+            String cManifest = CWebActivity.configString(this, "pluginManifest");
+            if (!TextUtils.isEmpty(cHot)) {
+                prefs.edit().putString(KEY_URL, cHot).apply();
+            }
+            if (!TextUtils.isEmpty(cManifest)) {
+                PluginManager.setDefaultManifestUrl(cManifest);
+            }
+            prefs.edit().putBoolean(KEY_AUTO, true).apply();
+        }
         scriptsDir = new File(getFilesDir(), "scripts");
         if (!scriptsDir.exists() && !scriptsDir.mkdirs()) {
             Log.w(TAG, "unable to create scripts dir: " + scriptsDir);
@@ -175,8 +187,8 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         refreshAccessibilityStatus();
         refreshControls();
 
-        // DEX plugin load is deliberately delayed until the first screen has
-        // settled (90s), so class loading is not visible at process start.
+        // C 包装必须在启动流程/脚本调用 dex 之前让插件就绪，不再盲等 90 秒。
+        // 普通 base 也直接提前做预加载；Lua 的 plugins.install() 仍可同步确保/更新。
         tvScriptInfo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -188,7 +200,7 @@ public class MainActivity extends Activity implements LuaEngine.Host {
             public void run() {
                 loadPluginNow();
             }
-        }, 90000L);
+        }, 0L);
 
         if (prefs.getBoolean(KEY_AUTO, false)
                 && !TextUtils.isEmpty(etUrl.getText().toString().trim())) {
@@ -198,6 +210,14 @@ public class MainActivity extends Activity implements LuaEngine.Host {
                     doHotUpdate();
                 }
             }, 350L);
+        }
+        if (CWebActivity.hasConfig(this)) {
+            main.post(new Runnable() {
+                @Override
+                public void run() {
+                    startActivity(new Intent(MainActivity.this, CWebActivity.class));
+                }
+            });
         }
     }
 
@@ -211,7 +231,7 @@ public class MainActivity extends Activity implements LuaEngine.Host {
                 pm.installFromDirs();
                 if (pm.currentVersion().isEmpty()) {
                     // Fall back to the plugin manifest hosted on the same 15 host.
-                    pm.installFromServer(PluginManager.DEFAULT_MANIFEST_URL);
+                    pm.installFromServer(PluginManager.getDefaultManifestUrl());
                 }
                 pm.ensureLoaded();
                 final String version = pm.currentVersion();

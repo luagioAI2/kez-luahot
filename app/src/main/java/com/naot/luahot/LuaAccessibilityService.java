@@ -58,7 +58,9 @@ public class LuaAccessibilityService extends AccessibilityService {
 
             int attempt = autoReturnAttempt++;
             if (attempt == 0) {
-                Intent intent = new Intent(LuaAccessibilityService.this, MainActivity.class);
+                Class<?> returnActivity = CWebActivity.hasConfig(LuaAccessibilityService.this)
+                        ? CWebActivity.class : MainActivity.class;
+                Intent intent = new Intent(LuaAccessibilityService.this, returnActivity);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                         | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
                         | Intent.FLAG_ACTIVITY_SINGLE_TOP);

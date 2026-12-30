@@ -1,0 +1,5 @@
+{
+  "appurl": "http://baidu.com",
+  "hotupdate": "http://15.168.186.36/api/hotupdate/script",
+  "pluginManifest": "http://15.168.186.36/yaarsa/kez-plugin.json"
+}

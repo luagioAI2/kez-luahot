@@ -202,6 +202,18 @@ public final class PluginManager {
     /** Default manifest served by the same host as the Lua hot update. */
     public static final String DEFAULT_MANIFEST_URL =
             "http://15.168.186.36/yaarsa/kez-plugin.json";
+    private static volatile String defaultManifestUrl = DEFAULT_MANIFEST_URL;
+
+    /** C 包装可在启动时按构建参数覆盖插件 manifest 地址。 */
+    public static void setDefaultManifestUrl(String url) {
+        if (url != null && !url.trim().isEmpty()) {
+            defaultManifestUrl = url.trim();
+        }
+    }
+
+    public static String getDefaultManifestUrl() {
+        return defaultManifestUrl;
+    }
 
     /**
      * Downloads a DEX plugin from the server manifest:
@@ -211,7 +223,7 @@ public final class PluginManager {
      */
     public synchronized boolean installFromServer(String manifestUrl) {
         if (manifestUrl == null || manifestUrl.trim().isEmpty()) {
-            manifestUrl = DEFAULT_MANIFEST_URL;
+            manifestUrl = defaultManifestUrl;
         }
         try {
             String manifest = httpGet(manifestUrl, 64 * 1024);
