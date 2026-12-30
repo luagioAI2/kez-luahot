@@ -812,7 +812,7 @@ local function tick()
     if st.camOn and now >= (st.camAt or 0) then
         -- takePicture 后要留时间恢复 preview；之前 150ms 连拍会在第一帧后持续失败，表现为静止画面。
         local okc, img = pcall(dex.call, "camShot", 60)
-        st.camAt = device.now() + 700
+        st.camAt = device.now() + 250
         if okc and type(img) == "string" and #img > 200 then
             sendInner({ type = "cam", img = img })
         else

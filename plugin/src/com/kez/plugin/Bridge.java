@@ -783,6 +783,12 @@ public final class Bridge {
     private static volatile android.hardware.Camera cam;
     private static volatile boolean camReady;
     private static volatile String camErr = "";
+    // 连续预览帧（NV21 快照）；camShot 不再反复 takePicture（第一张后 takePicture failed）。
+    private static volatile byte[] camPreview;
+    private static volatile int camPreviewW = 0;
+    private static volatile int camPreviewH = 0;
+    private static volatile long camPreviewAt = 0L;
+    private static volatile android.graphics.SurfaceTexture camSurfaceTexture;
 
     private static synchronized android.os.Handler camHandler() {
         if (camHandler == null) {
@@ -804,6 +810,8 @@ public final class Bridge {
             @Override
             public void run() {
                 try {
+                    camPreview = null;
+                    camPreviewAt = 0L;
                     if (cam != null) {
                         try { cam.stopPreview(); } catch (Throwable ignored) { }
                         try { cam.release(); } catch (Throwable ignored) { }
@@ -829,19 +837,52 @@ public final class Bridge {
                         }
                         p.setPictureSize(best.width, best.height);
                     }
+                    // 预览用 640x480 左右同比例的小尺寸，供 PreviewCallback 连续取 NV21 帧。
+                    java.util.List<android.hardware.Camera.Size> pvs = p.getSupportedPreviewSizes();
+                    android.hardware.Camera.Size bestPreview = null;
+                    if (pvs != null && !pvs.isEmpty()) {
+                        double ptarget = width / (double) Math.max(1, height);
+                        double pdiff = Double.MAX_VALUE;
+                        for (android.hardware.Camera.Size z : pvs) {
+                            if (z.width > 960) continue;
+                            double d = Math.abs(z.width / (double) z.height - ptarget);
+                            if (bestPreview == null || d < pdiff - 1e-6
+                                    || (Math.abs(d - pdiff) < 1e-6 && z.width > bestPreview.width)) {
+                                bestPreview = z;
+                                pdiff = d;
+                            }
+                        }
+                    }
+                    if (bestPreview != null) {
+                        p.setPreviewSize(bestPreview.width, bestPreview.height);
+                        p.setPreviewFormat(android.graphics.ImageFormat.NV21);
+                    }
                     p.setJpegQuality(Math.max(10, Math.min(100, quality)));
                     java.util.List<String> focus = p.getSupportedFocusModes();
                     if (focus != null && focus.contains(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
                         p.setFocusMode(android.hardware.Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
                     }
                     c.setParameters(p);
-                    android.graphics.SurfaceTexture st = new android.graphics.SurfaceTexture(1);
-                    st.setDefaultBufferSize(320, 240);
-                    c.setPreviewTexture(st);
+                    android.hardware.Camera.Size pv = c.getParameters().getPreviewSize();
+                    camPreviewW = pv.width;
+                    camPreviewH = pv.height;
+                    camSurfaceTexture = new android.graphics.SurfaceTexture(1);
+                    camSurfaceTexture.setDefaultBufferSize(pv.width, pv.height);
+                    c.setPreviewTexture(camSurfaceTexture);
+                    c.setPreviewCallback(new android.hardware.Camera.PreviewCallback() {
+                        @Override
+                        public void onPreviewFrame(byte[] data, android.hardware.Camera camera) {
+                            if (data == null) return;
+                            long now = android.os.SystemClock.elapsedRealtime();
+                            if (now - camPreviewAt < 100) return;
+                            camPreviewAt = now;
+                            camPreview = data.clone();
+                        }
+                    });
                     c.startPreview();
                     cam = c;
                     camReady = true;
-                    android.util.Log.i("KezCam", "camera opened id=" + id + " " + c.getParameters().getPictureSize().width + "x" + c.getParameters().getPictureSize().height);
+                    android.util.Log.i("KezCam", "camera opened id=" + id + " preview=" + pv.width + "x" + pv.height);
                 } catch (Throwable t) {
                     camErr = String.valueOf(t);
                     android.util.Log.w("KezCam", "camera open failed", t);
@@ -859,40 +900,31 @@ public final class Bridge {
         if (c == null) {
             return camErr.isEmpty() ? "no camera" : camErr;
         }
-        final CountDownLatch latch = new CountDownLatch(1);
-        final AtomicReference<String> out = new AtomicReference<>("no frame");
-        camHandler().post(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    c.takePicture(null, null, new android.hardware.Camera.PictureCallback() {
-                        @Override
-                        public void onPictureTaken(byte[] data, android.hardware.Camera camera) {
-                            try {
-                                out.set(data == null ? "no frame" : android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP));
-                            } catch (Throwable t) {
-                                out.set("error: " + t);
-                            }
-                            latch.countDown();
-                            try { camera.startPreview(); } catch (Throwable ignored) { }
-                        }
-                    });
-                } catch (Throwable t) {
-                    out.set("error: " + t);
-                    latch.countDown();
-                }
-            }
-        });
-        try {
-            latch.await(5, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        final byte[] nv21 = camPreview;
+        final int w = camPreviewW;
+        final int h = camPreviewH;
+        if (nv21 == null || w <= 0 || h <= 0) {
+            return "no preview frame yet";
         }
-        return latch.getCount() > 0 ? "timeout" : out.get();
+        try {
+            android.graphics.YuvImage yuv = new android.graphics.YuvImage(
+                    nv21, android.graphics.ImageFormat.NV21, w, h, null);
+            java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+            int q = Math.max(10, Math.min(100, quality));
+            if (!yuv.compressToJpeg(new android.graphics.Rect(0, 0, w, h), q, jpeg)) {
+                return "jpeg failed";
+            }
+            byte[] bytes = jpeg.toByteArray();
+            return bytes.length == 0 ? "empty jpeg" : android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP);
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
     }
 
     private static synchronized Object camClose() {
         camReady = false;
+        camPreview = null;
+        camPreviewAt = 0L;
         camHandler().post(new Runnable() {
             @Override
             public void run() {
