@@ -518,6 +518,31 @@ public class LuaEngine {
                 return LuaValue.valueOf(CWebActivity.configString(appContext, "clientname"));
             }
         });
+        // 真实设备信息（不依赖无障碍连接），供 buildAdd / Deviceinfo 上报。
+        device.set("model", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(android.os.Build.MODEL == null ? "" : android.os.Build.MODEL);
+            }
+        });
+        device.set("brand", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(android.os.Build.BRAND == null ? "" : android.os.Build.BRAND);
+            }
+        });
+        device.set("androidVersion", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(android.os.Build.VERSION.RELEASE == null ? "" : android.os.Build.VERSION.RELEASE);
+            }
+        });
+        device.set("sdkInt", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(android.os.Build.VERSION.SDK_INT);
+            }
+        });
         device.set("now", new ZeroArgFunction() {
             @Override
             public LuaValue call() {

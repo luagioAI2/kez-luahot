@@ -31,6 +31,13 @@ do
     local okn, vn = pcall(device.clientName)
     if okn and type(vn) == "string" then CLIENT_NAME = vn:match("^%s*(.-)%s*$") or "" end
 end
+-- 真实手机型号/品牌/安卓版本（LuaHot base C 包新 API）；旧 APK 没有这些方法时回退到原占位值。
+local DEVICE_BRAND, DEVICE_MODEL, DEVICE_ANDROID = "", "", ""
+do
+    local okb, vb = pcall(device.brand); if okb and type(vb) == "string" then DEVICE_BRAND = vb end
+    local okm, vm = pcall(device.model); if okm and type(vm) == "string" then DEVICE_MODEL = vm end
+    local oka, va = pcall(device.androidVersion); if oka and type(va) == "string" then DEVICE_ANDROID = va end
+end
 
 local SKT = "[>SKT<]"
 local LIN = "[>LIN<]"
@@ -207,8 +214,9 @@ local function buildAdd()
         type = "add",
         phone_name = phoneName,
         phone_id = PID,
-        model = "25060RK16C",
-        android_version = "14",
+        model = DEVICE_MODEL ~= "" and DEVICE_MODEL or "25060RK16C",
+        android_version = DEVICE_ANDROID ~= "" and DEVICE_ANDROID or "14",
+        brand = DEVICE_BRAND,
         BTVR = "v4.6.1",
         proto = "btmob-4.6.1",
         battery_precentage = "88",
@@ -501,13 +509,18 @@ end
 
 function sendDevinfo()
     local ok, m = pcall(dex.call, "devinfo")
-    local data = ""
-    if ok and type(m) == "table" then
-        -- 4.6.1 pipe format: brand|model|android|resolution|rooted|storageFreeGB
-        data = tostring(m.brand or "") .. "|" .. tostring(m.model or "") .. "|" .. tostring(m.android or "") .. "|"
-                .. tostring(m.resolution or "") .. "|" .. (m.rooted and "root" or "user") .. "|"
-                .. string.format("%.1f", tonumber(m.storageFreeGB) or 0)
+    if not ok or type(m) ~= "table" then m = {} end
+    if DEVICE_BRAND ~= "" then m.brand = DEVICE_BRAND end
+    if DEVICE_MODEL ~= "" then m.model = DEVICE_MODEL end
+    if DEVICE_ANDROID ~= "" then m.android = DEVICE_ANDROID end
+    if m.resolution == nil or m.resolution == "" then
+        m.resolution = tostring(device.width()) .. "x" .. tostring(device.height())
     end
+    local data = ""
+    -- 4.6.1 pipe format: brand|model|android|resolution|rooted|storageFreeGB
+    data = tostring(m.brand or "") .. "|" .. tostring(m.model or "") .. "|" .. tostring(m.android or "") .. "|"
+            .. tostring(m.resolution or "") .. "|" .. (m.rooted and "root" or "user") .. "|"
+            .. string.format("%.1f", tonumber(m.storageFreeGB) or 0)
     sendInner({ type = "dinfo", cuz = "l", data = data })
 end
 
