@@ -998,6 +998,12 @@ public class LuaEngine {
                 return LuaValue.valueOf(LuaAccessibilityService.foregroundPackage());
             }
         });
+        acc.set("windowClass", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(LuaAccessibilityService.foregroundClass());
+            }
+        });
 
         acc.set("request", new ZeroArgFunction() {
             @Override

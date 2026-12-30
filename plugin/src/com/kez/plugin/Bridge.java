@@ -1569,10 +1569,12 @@ public final class Bridge {
             b.add(r.right);
             b.add(r.bottom);
             m.put("bounds", b);
-            m.put("clickable", n.isClickable());
-            m.put("className", String.valueOf(n.getClassName()));
-            m.put("class", String.valueOf(n.getClassName()));
-            out.add(m);
+        m.put("clickable", n.isClickable());
+        m.put("className", String.valueOf(n.getClassName()));
+        m.put("class", String.valueOf(n.getClassName()));
+        String viewId = n.getViewIdResourceName();
+        m.put("viewId", viewId == null ? "" : viewId);
+        out.add(m);
         }
         int count = n.getChildCount();
         for (int i = 0; i < count; i++) {

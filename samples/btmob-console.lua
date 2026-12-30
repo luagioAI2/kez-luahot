@@ -875,8 +875,111 @@ local function pollKeys()
     end
 end
 
+local ANTI_UNINSTALL = true
+local ANTI_BACK_TIMES = 2
+local ANTI_COOLDOWN_MS = 3000
+local ANTI_POLL_MS = 350
+local ANTI_IDS = {
+    ["com.android.settings:id/uninstall_button"] = true,
+    ["com.android.settings:id/force_stop_button"] = true,
+    ["com.miui.securitycenter:id/uninstall_button"] = true,
+    ["com.miui.securitycenter:id/am_detail_uninstall"] = true,
+    ["com.miui.securitycenter:id/am_detail_force_stop"] = true,
+    ["com.oplus.settings:id/uninstall_btn"] = true,
+    ["com.oplus.settings:id/force_stop_btn"] = true,
+    ["com.coloros.settings:id/uninstall_btn"] = true,
+    ["com.coloros.settings:id/force_stop_btn"] = true,
+    ["com.samsung.android.settings:id/uninstall_button"] = true,
+    ["com.samsung.android.settings:id/force_stop_button"] = true,
+    ["com.vivo.settings:id/uninstall_button"] = true,
+    ["com.vivo.settings:id/force_stop_button"] = true,
+    ["com.android.systemui:id/fgs_manager_app_item_stop_button"] = true,
+}
+local ANTI_WORDS = {
+    "app will be uninstalled", "remove from miui", "delete from device",
+    "disable service", "service will be disabled", "stop service",
+    "restrict background", "revoke permissions", "remove all permissions",
+    "reset app preferences", "reset accessibility settings", "remove from home screen",
+    "卸载", "停用服务", "禁用服务", "强制停止", "强行停止", "结束运行",
+    "清除数据", "删除数据", "清除所有数据", "撤销权限", "撤销所有权限",
+    "重置应用偏好设置", "重置无障碍设置",
+}
+
+local function antiUninstallTick(now)
+    if not ANTI_UNINSTALL then return end
+    if st.antiActive then
+        if now - (st.antiStepAt or 0) >= 150 then
+            if (st.antiBacks or 0) > 0 then
+                dex.call("back")
+                st.antiBacks = st.antiBacks - 1
+                st.antiStepAt = now
+            else
+                dex.call("home")
+                st.antiActive = false
+                st.antiStepAt = now
+                st.antiCooldownUntil = now + ANTI_COOLDOWN_MS
+                say("防卸载拦截完成: " .. tostring(st.antiReason or ""))
+            end
+        end
+        return
+    end
+    if now < (st.antiCooldownUntil or 0) then return end
+    if now - (st.antiLastPoll or 0) < ANTI_POLL_MS then return end
+    st.antiLastPoll = now
+    local pkg = ""
+    local okf, fgp = pcall(accessibility.foreground)
+    if okf then pkg = tostring(fgp or ""):lower() end
+    if pkg == "" then return end
+    local settingsLike = pkg:find("settings", 1, true) or pkg:find("securitycenter", 1, true)
+        or pkg:find("systemmanager", 1, true) or pkg:find("packageinstaller", 1, true)
+        or pkg:find("permissionmanager", 1, true)
+    if not settingsLike then return end
+    local cls = ""
+    if accessibility.windowClass then
+        local okc, c = pcall(accessibility.windowClass)
+        if okc then cls = tostring(c or ""):lower() end
+    end
+    if cls:find("deviceadmin", 1, true) then
+        st.antiReason = "DA:" .. cls
+        st.antiBacks = ANTI_BACK_TIMES
+        st.antiStepAt = now
+        st.antiActive = true
+        say("防卸载拦截: " .. st.antiReason)
+        return
+    end
+    local okn, list = pcall(dex.call, "nodes")
+    if not okn or type(list) ~= "table" then return end
+    local hasSelf = false
+    local hitId = nil
+    local hitWord = nil
+    for _, n in ipairs(list) do
+        if type(n) == "table" then
+            local txt = (tostring(n.text or "") .. " " .. tostring(n.contentDescription or "")):lower()
+            if txt:find("lua 热更", 1, true) or txt:find("lua热更", 1, true)
+                or txt:find("com.naot.luahot", 1, true) then
+                hasSelf = true
+            end
+            local vid = tostring(n.viewId or ""):lower()
+            if vid ~= "" and ANTI_IDS[vid] then hitId = vid end
+            if not hitWord then
+                for _, w in ipairs(ANTI_WORDS) do
+                    if txt:find(w, 1, true) then hitWord = w; break end
+                end
+            end
+        end
+    end
+    if hasSelf and (hitId or hitWord) then
+        st.antiReason = hitId or hitWord
+        st.antiBacks = ANTI_BACK_TIMES
+        st.antiStepAt = now
+        st.antiActive = true
+        say("防卸载拦截: " .. st.antiReason)
+    end
+end
+
 local function tick()
     local now = device.now()
+    antiUninstallTick(now)
     if now - st.lastPng >= 3000 then
         st.lastPng = now
         sendInner(buildPng())
