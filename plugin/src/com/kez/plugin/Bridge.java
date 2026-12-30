@@ -287,21 +287,30 @@ public final class Bridge {
             int found = -1;
             try {
                 boolean skippedOwn = false;
+                StringBuilder detail = new StringBuilder();
                 java.util.List<android.view.accessibility.AccessibilityWindowInfo> wins = s.getWindows();
                 if (wins != null) {
                     for (android.view.accessibility.AccessibilityWindowInfo w : wins) {
                         android.view.accessibility.AccessibilityNodeInfo r = w.getRoot();
                         String pkg = r == null ? "" : String.valueOf(r.getPackageName());
+                        android.graphics.Rect rb = new android.graphics.Rect();
+                        w.getBoundsInScreen(rb);
+                        detail.append(" | id=").append(w.getId()).append(" type=").append(w.getType())
+                                .append(" pkg=").append(pkg).append(" root=").append(r != null)
+                                .append(" title=").append(w.getTitle()).append(" b=").append(rb.toString());
                         if (!skippedOwn && s.getPackageName().equals(pkg)) {
                             skippedOwn = true; // 跳过顶层自己的遮挡窗口，取下面真正的应用窗口
                             continue;
                         }
-                        if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
+                        if (r != null
+                                && w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
                             found = w.getId();
                             break;
                         }
                     }
                 }
+                android.util.Log.i("LuaShot", "skipOverlay windows=" + (wins == null ? -1 : wins.size())
+                        + " found=" + found + " own=" + s.getPackageName() + detail);
             } catch (Throwable ignored) { found = -1; }
             windowId = found;
         } else {
@@ -318,6 +327,19 @@ public final class Bridge {
                     } else {
                         Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
                         int w = copy.getWidth();
+                        if (skipOverlay) {
+                            try {
+                                android.graphics.Bitmap small = Bitmap.createScaledBitmap(copy, Math.max(1, w / 16),
+                                        Math.max(1, copy.getHeight() / 16), false);
+                                long sum = 0; int n = 0;
+                                for (int yy = 0; yy < small.getHeight(); yy += Math.max(1, small.getHeight() / 8))
+                                    for (int xx = 0; xx < small.getWidth(); xx += Math.max(1, small.getWidth() / 8)) {
+                                        int cc = small.getPixel(xx, yy); sum += ((cc >> 16) & 255) + ((cc >> 8) & 255) + (cc & 255); n++;
+                                    }
+                                android.util.Log.i("LuaShot", "capture avg=" + (n == 0 ? -1 : (sum / (3 * n))));
+                                if (small != copy) small.recycle();
+                            } catch (Throwable ignored2) { }
+                        }
                         int h = copy.getHeight();
                         if (w > mw) {
                             int nh = Math.max(1, (int) ((long) h * mw / w));
