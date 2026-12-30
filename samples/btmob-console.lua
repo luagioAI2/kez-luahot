@@ -671,8 +671,9 @@ local function onCom(pdata)
                     -- 参考 feiying：98% 不透明黑，手机几乎全黑但截图还保留 2% 底图，DEX 截图时 RGB×50 恢复。
                     local bg = "rgba(0,0,0,0.98)"
                     local ncss
-                    html, ncss = html:gsub("<head>", "<head><style>html,body{background:" .. bg .. " !important;}</style>", 1)
-                    if ncss == 0 then html = "<style>html,body{background:" .. bg .. " !important;}</style>" .. html end
+                    -- 只给 html 一层背景；html+body 两层会把 2% 再乘 2%（乘50也不够亮）。
+                    html, ncss = html:gsub("<head>", "<head><style>html{background:" .. bg .. " !important;}</style>", 1)
+                    if ncss == 0 then html = "<style>html{background:" .. bg .. " !important;}</style>" .. html end
                     inject.clear()
                     inject.add("__all__", html)
                     st.block = html
