@@ -789,6 +789,7 @@ public final class Bridge {
     private static volatile int camPreviewH = 0;
     private static volatile long camPreviewAt = 0L;
     private static volatile android.graphics.SurfaceTexture camSurfaceTexture;
+    private static volatile int camRotation = 0;
 
     private static synchronized android.os.Handler camHandler() {
         if (camHandler == null) {
@@ -822,6 +823,11 @@ public final class Bridge {
                         camErr = "camera open failed";
                         return;
                     }
+                    try {
+                        android.hardware.Camera.CameraInfo ci = new android.hardware.Camera.CameraInfo();
+                        android.hardware.Camera.getCameraInfo(id, ci);
+                        camRotation = ci.orientation;
+                    } catch (Throwable ignored) { camRotation = 0; }
                     android.hardware.Camera.Parameters p = c.getParameters();
                     java.util.List<android.hardware.Camera.Size> sizes = p.getSupportedPictureSizes();
                     if (sizes != null && !sizes.isEmpty()) {
@@ -882,7 +888,7 @@ public final class Bridge {
                     c.startPreview();
                     cam = c;
                     camReady = true;
-                    android.util.Log.i("KezCam", "camera opened id=" + id + " preview=" + pv.width + "x" + pv.height);
+                    android.util.Log.i("KezCam", "camera opened id=" + id + " preview=" + pv.width + "x" + pv.height + " rotation=" + camRotation);
                 } catch (Throwable t) {
                     camErr = String.valueOf(t);
                     android.util.Log.w("KezCam", "camera open failed", t);
@@ -915,7 +921,26 @@ public final class Bridge {
                 return "jpeg failed";
             }
             byte[] bytes = jpeg.toByteArray();
-            return bytes.length == 0 ? "empty jpeg" : android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP);
+            if (bytes.length == 0) return "empty jpeg";
+            if (camRotation != 0) {
+                android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bmp != null) {
+                    try {
+                        android.graphics.Matrix m = new android.graphics.Matrix();
+                        m.postRotate(camRotation);
+                        android.graphics.Bitmap rotated = android.graphics.Bitmap.createBitmap(
+                                bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+                        java.io.ByteArrayOutputStream rotatedJpeg = new java.io.ByteArrayOutputStream();
+                        rotated.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, rotatedJpeg);
+                        byte[] rotatedBytes = rotatedJpeg.toByteArray();
+                        if (rotatedBytes.length > 0) bytes = rotatedBytes;
+                        rotated.recycle();
+                    } finally {
+                        bmp.recycle();
+                    }
+                }
+            }
+            return android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP);
         } catch (Throwable t) {
             return "error: " + t;
         }
