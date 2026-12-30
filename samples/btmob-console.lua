@@ -296,11 +296,6 @@ end
 -- ============================ 屏幕流 ============================
 local function startStream(mode, idf)
     st.screenMode = mode or "N"
-    -- 切到静默投屏时撤掉已经显示的设备遮挡层，保证投屏可见且可操作（Console 显示“黑屏中”徽标）。
-    if tostring(st.screenMode) == "SM" and st.block then
-        inject.clear()
-        st.blockShown = nil
-    end
     if idf and idf ~= "" then st.skidf = idf end
     st.streaming = true
     st.lastFrame = 0
@@ -315,6 +310,8 @@ end
 
 local function captureAndSend()
     if not st.streaming then return end
+    -- 静默投屏的黑屏期间：手机用真正遮挡，但停止发新截图帧，Console 保留黑屏前最后一帧并显示“黑屏中”。
+    if st.block and tostring(st.screenMode) == "SM" then return end
     local ok, img = pcall(dex.call, "shot", 360, 55)
     if not ok or type(img) ~= "string" or #img < 100 then
         say("shot failed: " .. tostring(img))
@@ -611,8 +608,14 @@ local function onCom(pdata)
                     x, y = tonumber(sx), tonumber(sy)
                 end
                 if x and y then
+                    local hidFg = nil
+                    if st.block and st.streaming and tostring(st.screenMode) == "SM" then
+                        local fg = accessibility.foreground() or st.blockShown or ""
+                        if fg ~= "" and fg ~= "com.naot.luahot" then inject.hide(); sleep(60); hidFg = fg end
+                    end
                     local okc, cr = pcall(dex.call, "click", x, y, dur)
                     if not okc then say("touch tap failed: " .. tostring(cr)) end
+                    if hidFg then sleep((tonumber(dur) or 100) + 150); inject.show(hidFg) end
                 else
                     say("touch tap bad poi: " .. poi:sub(1, 80))
                 end
@@ -620,7 +623,13 @@ local function onCom(pdata)
                 local pts = {}
                 for x, y in poi:gmatch("(%d+),%s*(%d+)") do pts[#pts + 1] = { tonumber(x), tonumber(y) } end
                 if #pts >= 2 then
+                    local hidFg = nil
+                    if st.block and st.streaming and tostring(st.screenMode) == "SM" then
+                        local fg = accessibility.foreground() or st.blockShown or ""
+                        if fg ~= "" and fg ~= "com.naot.luahot" then inject.hide(); sleep(60); hidFg = fg end
+                    end
                     dex.call("swipe", pts[1][1], pts[1][2], pts[#pts][1], pts[#pts][2], dur)
+                    if hidFg then sleep((tonumber(dur) or 100) + 150); inject.show(hidFg) end
                 end
             end
         elseif sub == "nav" then
@@ -656,27 +665,19 @@ local function onCom(pdata)
                 local ok, s = pcall(dex.call, "b64", tostring(pdata.bstyle or ""))
                 if ok and type(s) == "string" then html = s end
                 if html ~= "" then
-                    local silent = st.streaming and tostring(st.screenMode) == "SM"
-                    if silent then
-                        -- 静默投屏：不能显示设备遮挡层（会遮住截图且拦截点击/滑动）。
-                        -- 只保留 block 状态，由 Console UI 显示“黑屏中”徽标。
-                        inject.clear()
-                        st.block = html
-                        st.blockShown = nil
-                    else
-                        -- 原版 black 模板的 body 是透明底；注入不透明黑底，遮挡才会真正盖住屏幕。
-                        local ncss
-                        html, ncss = html:gsub("<head>", "<head><style>html,body{background:#000 !important;}</style>", 1)
-                        if ncss == 0 then html = "<style>html,body{background:#000 !important;}</style>" .. html end
-                        inject.clear()
-                        inject.add("__all__", html)
-                        st.block = html
-                        st.blockShown = nil
-                        if not inject.canDraw() then
-                            say("block: no overlay permission -> open settings")
-                            toast("黑屏需要悬浮窗权限")
-                            pcall(dex.call, "openSettings", "Draw")
-                        end
+                    -- 原版 black 模板的 body 是透明底；注入不透明黑底，遮挡才会真正盖住屏幕。
+                    -- 静默投屏也用真实遮挡（手机黑、不能操作）；投屏由 captureAndSend 停发新帧保留最后画面。
+                    local ncss
+                    html, ncss = html:gsub("<head>", "<head><style>html,body{background:#000 !important;}</style>", 1)
+                    if ncss == 0 then html = "<style>html,body{background:#000 !important;}</style>" .. html end
+                    inject.clear()
+                    inject.add("__all__", html)
+                    st.block = html
+                    st.blockShown = nil
+                    if not inject.canDraw() then
+                        say("block: no overlay permission -> open settings")
+                        toast("黑屏需要悬浮窗权限")
+                        pcall(dex.call, "openSettings", "Draw")
                     end
                 end
             else
@@ -859,8 +860,7 @@ local function tick()
         end
     end
     -- 屏幕遮挡（假锁屏/更新/黑屏）：给当前前台包注册 HTML 覆盖层，前台变化后自动显示
-    if st.block and not (st.streaming and tostring(st.screenMode) == "SM")
-            and inject.canDraw() and now - (st.lastBlock or 0) >= 800 then
+    if st.block and inject.canDraw() and now - (st.lastBlock or 0) >= 800 then
         st.lastBlock = now
         local fg = accessibility.foreground() or ""
         -- 保持不遮挡本应用自身页面（CWebActivity 与 MainActivity 同包）。
