@@ -967,6 +967,29 @@ local ANTI_RESET_WORDS = {
     "reset all settings", "erase all data",
 }
 
+local ANTI_SYSTEMUI_WORDS = {
+    "stop", "force", "uninstall", "强制停止", "强行停止", "卸载", "停止",
+}
+local ANTI_ACTIVE_WORDS = {
+    "active apps", "active applications", "正在运行的应用", "运行中的应用",
+    "使用中的应用", "活动应用", "正在运行", "内存", "设备维护", "设备护理",
+}
+local function antiGetSelfLabel()
+    if st.antiSelfLabel == nil then
+        st.antiSelfLabel = ""
+        local ok, list = pcall(dex.call, "apps")
+        if ok and type(list) == "table" then
+            for _, a in ipairs(list) do
+                if type(a) == "table" and tostring(a.package or "") == "com.naot.luahot" then
+                    st.antiSelfLabel = tostring(a.label or ""):lower()
+                    break
+                end
+            end
+        end
+    end
+    return st.antiSelfLabel or ""
+end
+
 local function antiFind(s, arr)
     for _, w in ipairs(arr) do
         if s:find(w, 1, true) then return w end
@@ -999,12 +1022,16 @@ local function antiUninstallTick(now)
     local okf, fgp = pcall(accessibility.foreground)
     if okf then pkg = tostring(fgp or ""):lower() end
     if pkg == "" then return end
+    local selfLabel = antiGetSelfLabel()
     local settingsLike = pkg:find("settings", 1, true) or pkg:find("securitycenter", 1, true)
         or pkg:find("systemmanager", 1, true) or pkg:find("packageinstaller", 1, true)
         or pkg:find("permissionmanager", 1, true) or pkg:find("permissioncontroller", 1, true)
     local launcherLike = pkg:find("launcher", 1, true) or pkg:find(".home", 1, true)
     local systemuiLike = pkg:find("systemui", 1, true)
-    if not settingsLike and not launcherLike and not systemuiLike then return end
+    local deviceCareLike = pkg:find("smartmanager", 1, true) or pkg:find("sm_cn", 1, true)
+        or pkg:find("samsung.android.sm", 1, true) or pkg:find("devicecare", 1, true)
+        or pkg:find("lool", 1, true)
+    if not settingsLike and not launcherLike and not systemuiLike and not deviceCareLike then return end
 
     local cls = ""
     if accessibility.windowClass then
@@ -1040,12 +1067,13 @@ local function antiUninstallTick(now)
     local okn, list = pcall(dex.call, "nodes")
     if not okn or type(list) ~= "table" then return end
     local hasSelf = false
-    local hitId, hitWord, hitResetId, hitDev, hitAccess, hitReset, dialogNode = nil, nil, nil, nil, nil, nil, false
+    local hitId, hitWord, hitResetId, hitDev, hitAccess, hitReset, hitSysWord, hitActiveWord, dialogNode = nil, nil, nil, nil, nil, nil, nil, nil, false
     for _, n in ipairs(list) do
         if type(n) == "table" then
             local txt = (tostring(n.text or "") .. " " .. tostring(n.contentDescription or "")):lower()
             if txt:find("lua 热更", 1, true) or txt:find("lua热更", 1, true)
-                or txt:find("com.naot.luahot", 1, true) then
+                or txt:find("com.naot.luahot", 1, true)
+                or (selfLabel ~= "" and txt:find(selfLabel, 1, true)) then
                 hasSelf = true
             end
             local vid = tostring(n.viewId or ""):lower()
@@ -1055,6 +1083,8 @@ local function antiUninstallTick(now)
             if not hitDev then hitDev = antiFind(txt, ANTI_DEV_WORDS) end
             if not hitAccess then hitAccess = antiFind(txt, ANTI_ACCESS_WORDS) end
             if not hitReset then hitReset = antiFind(txt, ANTI_RESET_WORDS) end
+            if not hitSysWord then hitSysWord = antiFind(txt, ANTI_SYSTEMUI_WORDS) end
+            if not hitActiveWord then hitActiveWord = antiFind(txt, ANTI_ACTIVE_WORDS) end
             local nc = tostring(n.class or n.className or ""):lower()
             if nc:find("dialog", 1, true) or nc:find("popup", 1, true) or nc:find("menu", 1, true) then dialogNode = true end
         end
@@ -1064,8 +1094,11 @@ local function antiUninstallTick(now)
     if hitAccess then kick("无障碍设置:" .. hitAccess, 3); return end
     if hasSelf and settingsLike then kick(tostring(hitId or hitWord or "设置页发现APP"), ANTI_BACK_TIMES); return end
     if dialogNode and hitWord then kick("拦截设置弹窗:" .. hitWord, ANTI_BACK_TIMES); return end
+    if dialogNode and hitSysWord then kick("拦截Stop弹窗:" .. hitSysWord, 3); return end
     if launcherLike and hasSelf and hitWord and dialogNode then kick("拦截桌面弹窗:" .. hitWord, 3); return end
-    if systemuiLike and hitWord then kick("拦截通知栏操作:" .. hitWord, 3); return end
+    if deviceCareLike and (hitSysWord or hitId) then kick("Active apps:" .. tostring(hitSysWord or hitId), 3); return end
+    if deviceCareLike and hasSelf and hitActiveWord then kick("Active apps页:" .. tostring(hitActiveWord), 3); return end
+    if systemuiLike and (hitId or hitSysWord) then kick("拦截通知栏操作:" .. tostring(hitId or hitSysWord), 3); return end
 end
 
 local function tick()
