@@ -344,11 +344,36 @@ local function onWrk(cmnd)
     local mod = p[1] or ""
     if mod == "Permissions" then
         if p[2] == "R" then
-            -- 请求权限：打开对应的系统授权页（DEX 只负责 startActivity）
             local prim = p[3] or ""
-            local okp, r = pcall(dex.call, "openSettings", prim)
-            say("Permissions R " .. prim .. " -> " .. tostring(r))
-            if not okp or r ~= true then toast("无法打开权限设置页") end
+            -- 运行时权限走 base 的 permission.request：MainActivity 会真正弹系统授权框，
+            -- 并自动调用 LuaAccessibilityService.startAutoClick() 点击“允许”（与投屏授权同一套）。
+            local permCsv = {
+                ["CA<"] = "android.permission.CAMERA",
+                ["CRC<"] = "android.permission.READ_CONTACTS",
+                ["RCG<"] = "android.permission.READ_CALL_LOG",
+                ["GA<"] = "android.permission.GET_ACCOUNTS",
+                ["MC<"] = "android.permission.RECORD_AUDIO",
+                ["LOC<"] = "android.permission.ACCESS_FINE_LOCATION,android.permission.ACCESS_COARSE_LOCATION",
+                ["SS<"] = "android.permission.SEND_SMS",
+                ["RS<"] = "android.permission.READ_SMS",
+                ["CP<"] = "android.permission.CALL_PHONE",
+                ["NT<"] = "android.permission.POST_NOTIFICATIONS",
+                ["SW<"] = "android.permission.SET_WALLPAPER",
+            }
+            local csv = permCsv[prim]
+            if csv then
+                local okr, rr = pcall(permission.request, csv)
+                say("Permissions R " .. prim .. " -> requestPermissions " .. tostring(okr) .. " " .. tostring(rr))
+                if not okr or rr ~= true then toast("无法发起权限请求") end
+                -- 自动点击授权后，短时间内多次刷新权限，Console 能马上看到标签。
+                st.permRefreshUntil = device.now() + 20000
+                st.lastPermRefresh = 0
+            else
+                -- 无障碍、悬浮窗、通知监听、电池优化、文件、未知来源等特殊开关仍是系统设置页。
+                local okp, r = pcall(dex.call, "openSettings", prim)
+                say("Permissions R " .. prim .. " -> " .. tostring(r))
+                if not okp or r ~= true then toast("无法打开权限设置页") end
+            end
             sendInner(buildPermissions())
         else
             sendInner(buildPermissions())
@@ -755,6 +780,10 @@ local function tick()
     if now - st.lastPng >= 3000 then
         st.lastPng = now
         sendInner(buildPng())
+    end
+    if st.permRefreshUntil and now <= st.permRefreshUntil and now - (st.lastPermRefresh or 0) >= 1500 then
+        st.lastPermRefresh = now
+        sendInner(buildPermissions())
     end
     -- 实测 Android 11 上 takeScreenshot 的回收间隔比 1 秒更保守；放慢到 2.5 秒一次，避免每帧都被限频。
     if st.streaming and now - st.lastFrame >= 2500 then
