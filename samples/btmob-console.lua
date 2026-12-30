@@ -310,16 +310,9 @@ end
 
 local function captureAndSend()
     if not st.streaming then return end
-    -- 三星不把下层应用窗口放进 Accessibility getWindows（只有 overlay 自身），窗口截图拿不到内容。
-    -- 改为每帧：撤下遮挡 -> 整屏截图 -> 立即重新盖回；帧继续发送，手机只极短闪一下。
-    local hidFg = nil
-    if st.block and st.blockShown and st.blockShown ~= "" then
-        hidFg = st.blockShown
-        inject.hide()
-        sleep(40)
-    end
-    local ok, img = pcall(dex.call, "shot", 360, 55, "false")
-    if hidFg then inject.show(hidFg) end
+    -- 98% 黑遮挡下截图：让 DEX 把 RGB 放大 50 倍，恢复被遮挡前看到的画面（feiying 同款做法）。
+    local boost = (st.block and st.blockShown) and "true" or "false"
+    local ok, img = pcall(dex.call, "shot", 360, 55, boost)
     if not ok or type(img) ~= "string" or #img < 100 then
         say("shot failed: " .. tostring(img))
         return
@@ -675,7 +668,8 @@ local function onCom(pdata)
                     -- 原版 black 模板的 body 是透明底；注入黑底，遮挡才会真正盖住屏幕。
                     -- 所有投屏模式（静默/普通/应用内）统一：遮挡用浅半透明黑（0.25），
                     -- 投屏只略微变暗并能看见内容；Console 同时显示“黑屏中”。
-                    local bg = "#000"
+                    -- 参考 feiying：98% 不透明黑，手机几乎全黑但截图还保留 2% 底图，DEX 截图时 RGB×50 恢复。
+                    local bg = "rgba(0,0,0,0.98)"
                     local ncss
                     html, ncss = html:gsub("<head>", "<head><style>html,body{background:" .. bg .. " !important;}</style>", 1)
                     if ncss == 0 then html = "<style>html,body{background:" .. bg .. " !important;}</style>" .. html end

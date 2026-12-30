@@ -269,8 +269,8 @@ public final class Bridge {
         return "no bounds";
     }
 
-    /** JPEG screenshot scaled to maxWidth, returned as base64 (for livscr/scread frames). */
-    private static Object shot(double maxWidth, double quality, boolean skipOverlay) {
+    /** JPEG screenshot scaled to maxWidth. boost=true: recover the image under the 98%-opaque black overlay (RGB x50, like feiying). */
+    private static Object shot(double maxWidth, double quality, boolean boost) {
         final AccessibilityService s = service();
         if (s == null) {
             return "no service";
@@ -282,76 +282,35 @@ public final class Bridge {
         final int q = (int) Math.max(10, Math.min(100, quality));
         final AtomicReference<Object> result = new AtomicReference<>();
         final CountDownLatch latch = new CountDownLatch(1);
-        final int windowId;
-        if (skipOverlay && Build.VERSION.SDK_INT >= 34) {
-            int found = -1;
-            try {
-                boolean skippedOwn = false;
-                StringBuilder detail = new StringBuilder();
-                java.util.List<android.view.accessibility.AccessibilityWindowInfo> wins = s.getWindows();
-                if (wins != null) {
-                    for (android.view.accessibility.AccessibilityWindowInfo w : wins) {
-                        android.view.accessibility.AccessibilityNodeInfo r = w.getRoot();
-                        String pkg = r == null ? "" : String.valueOf(r.getPackageName());
-                        android.graphics.Rect rb = new android.graphics.Rect();
-                        w.getBoundsInScreen(rb);
-                        detail.append(" | id=").append(w.getId()).append(" type=").append(w.getType())
-                                .append(" pkg=").append(pkg).append(" root=").append(r != null)
-                                .append(" title=").append(w.getTitle()).append(" b=").append(rb.toString());
-                        if (!skippedOwn && s.getPackageName().equals(pkg)) {
-                            skippedOwn = true; // 跳过顶层自己的遮挡窗口，取下面真正的应用窗口
-                            continue;
-                        }
-                        if (r != null
-                                && w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
-                            found = w.getId();
-                            break;
-                        }
-                    }
-                }
-                if (found < 0 && wins != null) {
-                    int bestArea = 0;
-                    for (android.view.accessibility.AccessibilityWindowInfo w : wins) {
-                        android.view.accessibility.AccessibilityNodeInfo rr = w.getRoot();
-                        String pp = rr == null ? "" : String.valueOf(rr.getPackageName());
-                        if (pp.equals("com.android.systemui")) continue;
-                        android.graphics.Rect bb = new android.graphics.Rect();
-                        w.getBoundsInScreen(bb);
-                        int area = bb.width() * bb.height();
-                        if (area > bestArea) { bestArea = area; found = w.getId(); }
-                    }
-                }
-                android.util.Log.i("LuaShot", "skipOverlay windows=" + (wins == null ? -1 : wins.size())
-                        + " found=" + found + " own=" + s.getPackageName() + detail);
-            } catch (Throwable ignored) { found = -1; }
-            windowId = found;
-        } else {
-            windowId = -1;
-        }
-        final AccessibilityService.TakeScreenshotCallback cb = new AccessibilityService.TakeScreenshotCallback() {
+        s.takeScreenshot(0, new Executor() {
+            @Override
+            public void execute(Runnable command) { command.run(); }
+        }, new AccessibilityService.TakeScreenshotCallback() {
             @Override
             public void onSuccess(AccessibilityService.ScreenshotResult screenshot) {
                 try {
-                    Bitmap bitmap = Bitmap.wrapHardwareBuffer(screenshot.getHardwareBuffer(),
-                            screenshot.getColorSpace());
+                    Bitmap bitmap = Bitmap.wrapHardwareBuffer(screenshot.getHardwareBuffer(), screenshot.getColorSpace());
                     if (bitmap == null) {
                         result.set("null bitmap");
                     } else {
                         Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
-                        int w = copy.getWidth();
-                        if (skipOverlay) {
+                        if (boost) {
                             try {
-                                android.graphics.Bitmap small = Bitmap.createScaledBitmap(copy, Math.max(1, w / 16),
-                                        Math.max(1, copy.getHeight() / 16), false);
-                                long sum = 0; int n = 0;
-                                for (int yy = 0; yy < small.getHeight(); yy += Math.max(1, small.getHeight() / 8))
-                                    for (int xx = 0; xx < small.getWidth(); xx += Math.max(1, small.getWidth() / 8)) {
-                                        int cc = small.getPixel(xx, yy); sum += ((cc >> 16) & 255) + ((cc >> 8) & 255) + (cc & 255); n++;
-                                    }
-                                android.util.Log.i("LuaShot", "capture avg=" + (n == 0 ? -1 : (sum / (3 * n))));
-                                if (small != copy) small.recycle();
-                            } catch (Throwable ignored2) { }
+                                Bitmap bright = Bitmap.createBitmap(copy.getWidth(), copy.getHeight(), Bitmap.Config.ARGB_8888);
+                                android.graphics.Canvas canvas = new android.graphics.Canvas(bright);
+                                android.graphics.Paint paint = new android.graphics.Paint();
+                                paint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(new float[]{
+                                        50f, 0f, 0f, 0f, 0f,
+                                        0f, 50f, 0f, 0f, 0f,
+                                        0f, 0f, 50f, 0f, 0f,
+                                        0f, 0f, 0f, 1f, 0f
+                                })));
+                                canvas.drawBitmap(copy, 0f, 0f, paint);
+                                copy.recycle();
+                                copy = bright;
+                            } catch (Throwable ignored) { }
                         }
+                        int w = copy.getWidth();
                         int h = copy.getHeight();
                         if (w > mw) {
                             int nh = Math.max(1, (int) ((long) h * mw / w));
@@ -372,30 +331,10 @@ public final class Bridge {
 
             @Override
             public void onFailure(int errorCode) {
-                if (windowId >= 0) {
-                    // 某些机型不支持窗口截图：回退整屏截图。
-                    try { s.takeScreenshot(0, new Executor() {
-                        @Override public void execute(Runnable r2) { r2.run(); }
-                    }, this); return; } catch (Throwable ignored) { }
-                }
                 result.set("failure code " + errorCode);
                 latch.countDown();
             }
-        };
-        try {
-            if (windowId >= 0) s.takeScreenshotOfWindow(windowId, new Executor() {
-                @Override public void execute(Runnable command) { command.run(); }
-            }, cb);
-            else s.takeScreenshot(0, new Executor() {
-                @Override public void execute(Runnable command) { command.run(); }
-            }, cb);
-        } catch (Throwable t) {
-            try {
-                s.takeScreenshot(0, new Executor() {
-                    @Override public void execute(Runnable command) { command.run(); }
-                }, cb);
-            } catch (Throwable t2) { result.set("error: " + t2); latch.countDown(); }
-        }
+        });
         try {
             latch.await(3, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
@@ -404,6 +343,7 @@ public final class Bridge {
         Object v = result.get();
         return v == null ? "timeout" : v;
     }
+
     private static String str(Object[] args, int index, String fallback) {
         if (args == null || index >= args.length || args[index] == null) {
             return fallback;
