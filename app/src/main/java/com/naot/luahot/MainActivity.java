@@ -548,7 +548,9 @@ public class MainActivity extends Activity implements LuaEngine.Host {
             Intent samsung = new Intent("com.samsung.accessibility.installed_service");
             boolean samsungDevice = Build.MANUFACTURER != null
                     && "samsung".equalsIgnoreCase(Build.MANUFACTURER);
-            if (samsung.resolveActivity(getPackageManager()) != null || samsungDevice) {
+            // Android 15/One UI 7 起该旧私有 action 可能只落到 Settings 主页；API35+ 不再用它，
+            // 改走公开 ACTION_ACCESSIBILITY_SETTINGS（至少到无障碍设置首页）。
+            if (Build.VERSION.SDK_INT < 35 && (samsung.resolveActivity(getPackageManager()) != null || samsungDevice)) {
                 Bundle args = new Bundle();
                 args.putString(":settings:fragment_args_key", component);
                 samsung.putExtra(":settings:fragment_args_key", component);
