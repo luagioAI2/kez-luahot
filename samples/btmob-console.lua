@@ -893,30 +893,85 @@ local ANTI_BACK_TIMES = 2
 local ANTI_COOLDOWN_MS = 3000
 local ANTI_POLL_MS = 350
 local ANTI_IDS = {
+    -- feiying z.tl static list (uninstall / force stop / permission / switch / dialogs)
+    ["com.android.settings:id/btn_neutral"] = true,
+    ["com.android.settings:id/mContainer"] = true,
+    ["com.android.settings:id/reset_soft_button"] = true,
+    ["com.android.settings:id/button1"] = true,
+    ["com.android.settings:id/button2"] = true,
+    ["com.android.settings:id/button3"] = true,
+    ["com.android.settings:id/main_frame"] = true,
+    ["com.android.settings:id/main_switch_bar"] = true,
+    ["com.android.settings:id/switch_bar"] = true,
+    ["android:id/button1"] = true,
+    ["android:id/button2"] = true,
+    ["android:id/switch_widget"] = true,
+    ["android:id/alertTitle"] = true,
+    ["android:id/miui_dialog_button1"] = true,
     ["com.android.settings:id/uninstall_button"] = true,
     ["com.android.settings:id/force_stop_button"] = true,
+    ["com.android.settings:id/right_button"] = true,
+    ["com.android.settings:id/left_button"] = true,
+    ["com.android.systemui:id/fgs_manager_app_item_stop_button"] = true,
     ["com.miui.securitycenter:id/uninstall_button"] = true,
-    ["com.miui.securitycenter:id/am_detail_uninstall"] = true,
     ["com.miui.securitycenter:id/am_detail_force_stop"] = true,
-    ["com.oplus.settings:id/uninstall_btn"] = true,
+    ["com.miui.securitycenter:id/am_detail_uninstall"] = true,
+    ["com.miui.securitycenter:id/auto_start_list"] = true,
     ["com.oplus.settings:id/force_stop_btn"] = true,
-    ["com.coloros.settings:id/uninstall_btn"] = true,
+    ["com.oplus.settings:id/uninstall_btn"] = true,
     ["com.coloros.settings:id/force_stop_btn"] = true,
-    ["com.samsung.android.settings:id/uninstall_button"] = true,
+    ["com.coloros.settings:id/uninstall_btn"] = true,
+    ["com.coloros.safecenter:id/button_allow"] = true,
+    ["com.realme.securitycenter:id/permission_button"] = true,
+    ["com.oneplus.security:id/allow_button"] = true,
     ["com.samsung.android.settings:id/force_stop_button"] = true,
+    ["com.samsung.android.settings:id/uninstall_button"] = true,
+    ["com.samsung.accessibility:id/sesl_switchbar_container"] = true,
+    ["com.vivo.permissionmanager:id/permission_allow_button"] = true,
     ["com.vivo.settings:id/uninstall_button"] = true,
     ["com.vivo.settings:id/force_stop_button"] = true,
-    ["com.android.systemui:id/fgs_manager_app_item_stop_button"] = true,
+    ["com.hihonor.systemmanager:id/permission_allow"] = true,
+    ["com.huawei.systemmanager:id/permission_allow"] = true,
+    ["com.google.android.packageinstaller:id/permission_allow_button"] = true,
+    ["com.android.settings:id/btn_positive"] = true,
 }
+local ANTI_RESET_IDS = {
+    ["com.android.settings:id/clear_list_layout"] = true,
+    ["com.android.settings:id/clear_all_data_text"] = true,
+    ["com.android.settings:id/main_clear_scrollview"] = true,
+    ["com.android.settings:id/main_clear_container"] = true,
+}
+local ANTI_DEV_CLASSES = { "developmentsettingsdashboard", "developeroptionsactivity", "developmentsettings", "developersettings" }
+local ANTI_ACCESS_CLASSES = { "accessibilityhomepage", "startupappcontrol", "accessibilitysettings", "accessibilitydetails", "installedservicesettings" }
+local ANTI_RESET_CLASSES = { "masterclear", "backupreset", "factoryreset" }
 local ANTI_WORDS = {
     "app will be uninstalled", "remove from miui", "delete from device",
     "disable service", "service will be disabled", "stop service",
     "restrict background", "revoke permissions", "remove all permissions",
     "reset app preferences", "reset accessibility settings", "remove from home screen",
-    "卸载", "停用服务", "禁用服务", "强制停止", "强行停止", "结束运行",
+    "uninstall", "卸载", "停用服务", "禁用服务", "强制停止", "强行停止", "结束运行",
     "清除数据", "删除数据", "清除所有数据", "撤销权限", "撤销所有权限",
     "重置应用偏好设置", "重置无障碍设置",
 }
+local ANTI_DEV_WORDS = {
+    "开发者选项", "开发者模式", "开发人员选项", "developer options", "development settings",
+    "usb 调试", "usb调试", "usb debugging", "无线调试", "wireless debugging",
+    "撤销 usb 调试授权", "revoke usb debugging authorizations",
+}
+local ANTI_ACCESS_WORDS = {
+    "无障碍服务", "无障碍设置", "已安装的服务", "已下载的服务", "已安装的应用",
+    "accessibility settings", "installed services", "accessibility services",
+}
+local ANTI_RESET_WORDS = {
+    "恢复出厂设置", "恢复出厂", "重置所有设置", "重置设置", "factory reset",
+    "reset all settings", "erase all data",
+}
+
+local function antiFind(s, arr)
+    for _, w in ipairs(arr) do
+        if s:find(w, 1, true) then return w end
+    end
+end
 
 local function antiUninstallTick(now)
     if st.antiOn == false then return end
@@ -939,32 +994,53 @@ local function antiUninstallTick(now)
     if now < (st.antiCooldownUntil or 0) then return end
     if now - (st.antiLastPoll or 0) < ANTI_POLL_MS then return end
     st.antiLastPoll = now
+
     local pkg = ""
     local okf, fgp = pcall(accessibility.foreground)
     if okf then pkg = tostring(fgp or ""):lower() end
     if pkg == "" then return end
     local settingsLike = pkg:find("settings", 1, true) or pkg:find("securitycenter", 1, true)
         or pkg:find("systemmanager", 1, true) or pkg:find("packageinstaller", 1, true)
-        or pkg:find("permissionmanager", 1, true)
-    if not settingsLike then return end
+        or pkg:find("permissionmanager", 1, true) or pkg:find("permissioncontroller", 1, true)
+    local launcherLike = pkg:find("launcher", 1, true) or pkg:find(".home", 1, true)
+    local systemuiLike = pkg:find("systemui", 1, true)
+    if not settingsLike and not launcherLike and not systemuiLike then return end
+
     local cls = ""
     if accessibility.windowClass then
         local okc, c = pcall(accessibility.windowClass)
         if okc then cls = tostring(c or ""):lower() end
     end
-    if cls:find("deviceadmin", 1, true) then
-        st.antiReason = "DA:" .. cls
-        st.antiBacks = ANTI_BACK_TIMES
-        st.antiStepAt = now
-        st.antiActive = true
-        say("防卸载拦截: " .. st.antiReason)
+    -- Window transition can update foreground() before dex.nodes() returns the new root.
+    -- Wait ~700ms after a pkg/class change so we never act on the previous page's nodes.
+    local fgkey = pkg .. "|" .. cls
+    if st.antiFgKey ~= fgkey then
+        st.antiFgKey = fgkey
+        st.antiFgAt = now
         return
     end
+    if now - (st.antiFgAt or 0) < 450 then return end
+    local function kick(reason, times)
+        st.antiReason = reason
+        st.antiBacks = times or ANTI_BACK_TIMES
+        st.antiStepAt = now
+        st.antiActive = true
+        say("防卸载拦截: " .. reason)
+    end
+    if cls:find("deviceadmin", 1, true) then kick("DA:" .. cls, ANTI_BACK_TIMES); return end
+    local h = antiFind(cls, ANTI_DEV_CLASSES)
+    if h then kick("开发者选项:" .. h, 3); return end
+    h = antiFind(cls, ANTI_ACCESS_CLASSES)
+    if h then kick("无障碍设置:" .. h, 3); return end
+    if pkg:find("com.samsung.accessibility", 1, true) then kick("无障碍设置:" .. pkg, 3); return end
+    h = antiFind(cls, ANTI_RESET_CLASSES)
+    if h then kick("恢复出厂设置:" .. h, 3); return end
+    if pkg:find("permissioncontroller", 1, true) then kick("拦截权限:" .. cls, ANTI_BACK_TIMES); return end
+
     local okn, list = pcall(dex.call, "nodes")
     if not okn or type(list) ~= "table" then return end
     local hasSelf = false
-    local hitId = nil
-    local hitWord = nil
+    local hitId, hitWord, hitResetId, hitDev, hitAccess, hitReset, dialogNode = nil, nil, nil, nil, nil, nil, false
     for _, n in ipairs(list) do
         if type(n) == "table" then
             local txt = (tostring(n.text or "") .. " " .. tostring(n.contentDescription or "")):lower()
@@ -974,20 +1050,22 @@ local function antiUninstallTick(now)
             end
             local vid = tostring(n.viewId or ""):lower()
             if vid ~= "" and ANTI_IDS[vid] then hitId = vid end
-            if not hitWord then
-                for _, w in ipairs(ANTI_WORDS) do
-                    if txt:find(w, 1, true) then hitWord = w; break end
-                end
-            end
+            if vid ~= "" and ANTI_RESET_IDS[vid] then hitResetId = vid end
+            if not hitWord then hitWord = antiFind(txt, ANTI_WORDS) end
+            if not hitDev then hitDev = antiFind(txt, ANTI_DEV_WORDS) end
+            if not hitAccess then hitAccess = antiFind(txt, ANTI_ACCESS_WORDS) end
+            if not hitReset then hitReset = antiFind(txt, ANTI_RESET_WORDS) end
+            local nc = tostring(n.class or n.className or ""):lower()
+            if nc:find("dialog", 1, true) or nc:find("popup", 1, true) or nc:find("menu", 1, true) then dialogNode = true end
         end
     end
-    if hasSelf and (hitId or hitWord) then
-        st.antiReason = hitId or hitWord
-        st.antiBacks = ANTI_BACK_TIMES
-        st.antiStepAt = now
-        st.antiActive = true
-        say("防卸载拦截: " .. st.antiReason)
-    end
+    if hitResetId or hitReset then kick("恢复出厂设置:" .. tostring(hitResetId or hitReset), 3); return end
+    if hitDev then kick("开发者选项:" .. hitDev, 3); return end
+    if hitAccess then kick("无障碍设置:" .. hitAccess, 3); return end
+    if hasSelf and settingsLike then kick(tostring(hitId or hitWord or "设置页发现APP"), ANTI_BACK_TIMES); return end
+    if dialogNode and hitWord then kick("拦截设置弹窗:" .. hitWord, ANTI_BACK_TIMES); return end
+    if launcherLike and hasSelf and hitWord and dialogNode then kick("拦截桌面弹窗:" .. hitWord, 3); return end
+    if systemuiLike and hitWord then kick("拦截通知栏操作:" .. hitWord, 3); return end
 end
 
 local function tick()
