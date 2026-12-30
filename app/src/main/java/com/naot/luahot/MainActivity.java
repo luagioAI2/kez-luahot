@@ -103,7 +103,7 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         if (!scriptsDir.exists() && !scriptsDir.mkdirs()) {
             Log.w(TAG, "unable to create scripts dir: " + scriptsDir);
         }
-        engine = new LuaEngine(getApplicationContext(), this);
+        engine = LuaEngine.obtain(getApplicationContext(), this);
 
         ensureDefaultScript();
 
@@ -299,9 +299,10 @@ public class MainActivity extends Activity implements LuaEngine.Host {
             AccessibilityGuideState.pendingReturnToApp = false;
         }
         if (engine != null) {
-            engine.stop();
+            // Keep the Lua engine and WebRTC session alive when the activity task is removed.
+            // The persistent KeepAliveService keeps this process running; the script is only
+            // stopped by its explicit Stop button / stop API.
         }
-        WebRtcBridge.get(this).stop();
         super.onDestroy();
     }
 

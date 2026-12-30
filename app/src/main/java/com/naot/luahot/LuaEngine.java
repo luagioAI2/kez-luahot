@@ -54,7 +54,8 @@ public class LuaEngine {
     private static final long SLEEP_SLICE_MS = 50L;
 
     private final Context appContext;
-    private final Host host;
+    private volatile Host host;
+    private static LuaEngine processEngine;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private volatile boolean stopRequested = false;
     private volatile Thread worker;
@@ -62,6 +63,16 @@ public class LuaEngine {
     public LuaEngine(Context context, Host host) {
         this.appContext = context.getApplicationContext();
         this.host = host;
+    }
+
+    /** Process-wide engine shared by recreated activities; do not stop it on task removal. */
+    public static synchronized LuaEngine obtain(Context context, Host host) {
+        if (processEngine == null) {
+            processEngine = new LuaEngine(context.getApplicationContext(), host);
+        } else {
+            processEngine.host = host;
+        }
+        return processEngine;
     }
 
     public boolean isRunning() {

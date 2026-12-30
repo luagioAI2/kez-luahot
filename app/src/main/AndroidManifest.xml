@@ -106,10 +106,10 @@
 
     <!-- Hosts the WebRTC screen-share session while the user is in a game. -->
         <service
-            android:name=".WebRtcShareService"
-            android:exported="false"
-            android:foregroundServiceType="mediaProjection"
-            android:stopWithTask="true" />
+        android:name=".WebRtcShareService"
+        android:exported="false"
+        android:foregroundServiceType="mediaProjection"
+        android:stopWithTask="false" />
 
         <!-- The kez-packer S/P injection adds androidx.startup; this base does
              not use androidx at all. Remove the provider in the merged manifest. -->

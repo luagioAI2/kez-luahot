@@ -91,13 +91,6 @@ public class WebRtcShareService extends Service {
     }
 
     @Override
-    public void onTaskRemoved(Intent rootIntent) {
-        bridge.markInactiveFromService();
-        stopSelf();
-        super.onTaskRemoved(rootIntent);
-    }
-
-    @Override
     public void onDestroy() {
         if (session != null) {
             try {
