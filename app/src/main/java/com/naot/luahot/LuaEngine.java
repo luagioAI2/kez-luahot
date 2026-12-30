@@ -745,6 +745,13 @@ public class LuaEngine {
                 return LuaValue.TRUE;
             }
         });
+        t.set("passThrough", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue on) {
+                InjectOverlay.get(appContext).setPassThrough(on.optboolean(true));
+                return LuaValue.TRUE;
+            }
+        });
         t.set("canDraw", new ZeroArgFunction() {
             @Override
             public LuaValue call() {

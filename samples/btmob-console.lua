@@ -588,6 +588,12 @@ end
 
 local function blockLiftStart()
     if st.block and st.blockShown and st.blockShown ~= "" then
+        if inject.passThrough then
+            -- 新 base：只把当前遮挡窗口设为不接收触摸，画面仍保持黑屏，不再 hide/show 闪烁。
+            inject.passThrough(true)
+            sleep(20)
+            return true
+        end
         local fg = st.blockShown
         inject.hide()
         sleep(60)
@@ -596,8 +602,10 @@ local function blockLiftStart()
     return nil
 end
 
-local function blockLiftEnd(fg, waitMs)
-    if fg then sleep(tonumber(waitMs) or 160); inject.show(fg) end
+local function blockLiftEnd(lift, waitMs)
+    if not lift then return end
+    sleep(tonumber(waitMs) or 160)
+    if lift == true then inject.passThrough(false) else inject.show(lift) end
 end
 
 local function onCom(pdata)

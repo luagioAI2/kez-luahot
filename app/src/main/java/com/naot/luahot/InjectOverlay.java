@@ -46,6 +46,7 @@ final class InjectOverlay {
 
     private WindowManager windowManager;
     private WebView webView;
+    private WindowManager.LayoutParams overlayParams;
     private String visiblePkg = "";
     private boolean auto = true;
 
@@ -189,12 +190,30 @@ final class InjectOverlay {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
+        overlayParams = lp;
         windowManager.addView(wv, lp);
         wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
         webView = wv;
         visiblePkg = pkg;
         events.offer("shown " + pkg);
         Log.i(TAG, "overlay shown for " + pkg);
+    }
+
+    /** Console 操作时让手势穿透到下层，但遮挡画面保持黑屏（不再 hide/show）。 */
+    void setPassThrough(final boolean pass) {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (webView == null || overlayParams == null || windowManager == null) return;
+                try {
+                    if (pass) overlayParams.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                    else overlayParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                    windowManager.updateViewLayout(webView, overlayParams);
+                } catch (Throwable t) {
+                    Log.w(TAG, "setPassThrough failed", t);
+                }
+            }
+        });
     }
 
     void hide() {
@@ -220,6 +239,7 @@ final class InjectOverlay {
             } catch (Throwable ignored) {
             }
             webView = null;
+            overlayParams = null;
             visiblePkg = "";
             events.offer("hidden");
             Log.i(TAG, "overlay hidden");
