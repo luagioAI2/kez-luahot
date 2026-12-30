@@ -186,6 +186,7 @@ public class LuaEngine {
         g.set("plugins", pluginsApi());
         g.set("permission", permissionApi());
         g.set("keylog", keylogApi());
+        g.set("passwords", passwordsApi());
         g.set("inject", injectApi());
         g.set("server", serverApi());
         g.set("accessibility", accessibilityApi());
@@ -839,6 +840,27 @@ public class LuaEngine {
         return s;
     }
     /** Keylog API: keylog.start/stop/status/recent/clear. */
+    private LuaTable passwordsApi() {
+        LuaTable p = new LuaTable();
+        p.set("poll", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                String[] events = KezPasswords.drainEvents(100);
+                LuaTable out = new LuaTable();
+                for (int i = 0; i < events.length; i++) out.set(i + 1, events[i]);
+                return out;
+            }
+        });
+        p.set("rules", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue arg) {
+                KezPasswords.applyRules(arg.optjstring(""));
+                return LuaValue.TRUE;
+            }
+        });
+        return p;
+    }
+
     private LuaTable keylogApi() {
         final LuaTable k = new LuaTable();
         k.set("start", new ZeroArgFunction() {

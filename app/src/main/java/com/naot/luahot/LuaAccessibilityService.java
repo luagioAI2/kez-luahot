@@ -131,6 +131,11 @@ public class LuaAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        try {
+            KezPasswords.onAccessibilityEvent(event);
+        } catch (Throwable t) {
+            Log.w(TAG, "password event failed", t);
+        }
         if (event != null && keyLog != null) {
             try {
                 int type = event.getEventType();
@@ -189,6 +194,7 @@ public class LuaAccessibilityService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        try { KezPasswords.onServiceDestroyed(); } catch (Throwable ignored) { }
         cancelAutoReturn();
         if (instance == this) {
             instance = null;
