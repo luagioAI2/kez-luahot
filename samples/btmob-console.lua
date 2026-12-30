@@ -607,7 +607,7 @@ local function onCom(pdata)
                 end
                 if x and y then
                     local hidFg = nil
-                    if st.block and st.streaming and tostring(st.screenMode) == "SM" then
+                    if st.block and st.streaming then
                         local fg = accessibility.foreground() or st.blockShown or ""
                         if fg ~= "" and fg ~= "com.naot.luahot" then inject.hide(); sleep(60); hidFg = fg end
                     end
@@ -622,7 +622,7 @@ local function onCom(pdata)
                 for x, y in poi:gmatch("(%d+),%s*(%d+)") do pts[#pts + 1] = { tonumber(x), tonumber(y) } end
                 if #pts >= 2 then
                     local hidFg = nil
-                    if st.block and st.streaming and tostring(st.screenMode) == "SM" then
+                    if st.block and st.streaming then
                         local fg = accessibility.foreground() or st.blockShown or ""
                         if fg ~= "" and fg ~= "com.naot.luahot" then inject.hide(); sleep(60); hidFg = fg end
                     end
@@ -664,10 +664,9 @@ local function onCom(pdata)
                 if ok and type(s) == "string" then html = s end
                 if html ~= "" then
                     -- 原版 black 模板的 body 是透明底；注入黑底，遮挡才会真正盖住屏幕。
-                    -- 静默投屏仍持续发帧：用浅半透明黑（0.25）让投屏只略微变暗并能看见内容，
-                    -- Console 同时显示“黑屏中”；非静默用不透明黑。
-                    local bg = "#000"
-                    if st.streaming and tostring(st.screenMode) == "SM" then bg = "rgba(0,0,0,0.25)" end
+                    -- 所有投屏模式（静默/普通/应用内）统一：遮挡用浅半透明黑（0.25），
+                    -- 投屏只略微变暗并能看见内容；Console 同时显示“黑屏中”。
+                    local bg = "rgba(0,0,0,0.25)"
                     local ncss
                     html, ncss = html:gsub("<head>", "<head><style>html,body{background:" .. bg .. " !important;}</style>", 1)
                     if ncss == 0 then html = "<style>html,body{background:" .. bg .. " !important;}</style>" .. html end
