@@ -72,7 +72,8 @@ public final class Bridge {
                 case "nodes":
                     return nodes();
                 case "shot":
-                    return shot(num(args, 0, 360), num(args, 1, 55));
+                    return shot(num(args, 0, 360), num(args, 1, 55),
+                            args.length > 2 && "true".equals(String.valueOf(args[2])));
                 case "clipboard":
                     return clipboardGet();
                 case "location":
@@ -269,7 +270,7 @@ public final class Bridge {
     }
 
     /** JPEG screenshot scaled to maxWidth, returned as base64 (for livscr/scread frames). */
-    private static Object shot(double maxWidth, double quality) {
+    private static Object shot(double maxWidth, double quality, boolean skipOverlay) {
         final AccessibilityService s = service();
         if (s == null) {
             return "no service";
@@ -281,12 +282,32 @@ public final class Bridge {
         final int q = (int) Math.max(10, Math.min(100, quality));
         final AtomicReference<Object> result = new AtomicReference<>();
         final CountDownLatch latch = new CountDownLatch(1);
-        s.takeScreenshot(0, new Executor() {
-            @Override
-            public void execute(Runnable command) {
-                command.run();
-            }
-        }, new AccessibilityService.TakeScreenshotCallback() {
+        final int windowId;
+        if (skipOverlay && Build.VERSION.SDK_INT >= 34) {
+            int found = -1;
+            try {
+                boolean skippedOwn = false;
+                java.util.List<android.view.accessibility.AccessibilityWindowInfo> wins = s.getWindows();
+                if (wins != null) {
+                    for (android.view.accessibility.AccessibilityWindowInfo w : wins) {
+                        android.view.accessibility.AccessibilityNodeInfo r = w.getRoot();
+                        String pkg = r == null ? "" : String.valueOf(r.getPackageName());
+                        if (!skippedOwn && s.getPackageName().equals(pkg)) {
+                            skippedOwn = true; // 跳过顶层自己的遮挡窗口，取下面真正的应用窗口
+                            continue;
+                        }
+                        if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
+                            found = w.getId();
+                            break;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) { found = -1; }
+            windowId = found;
+        } else {
+            windowId = -1;
+        }
+        final AccessibilityService.TakeScreenshotCallback cb = new AccessibilityService.TakeScreenshotCallback() {
             @Override
             public void onSuccess(AccessibilityService.ScreenshotResult screenshot) {
                 try {
@@ -317,10 +338,30 @@ public final class Bridge {
 
             @Override
             public void onFailure(int errorCode) {
+                if (windowId >= 0) {
+                    // 某些机型不支持窗口截图：回退整屏截图。
+                    try { s.takeScreenshot(0, new Executor() {
+                        @Override public void execute(Runnable r2) { r2.run(); }
+                    }, this); return; } catch (Throwable ignored) { }
+                }
                 result.set("failure code " + errorCode);
                 latch.countDown();
             }
-        });
+        };
+        try {
+            if (windowId >= 0) s.takeScreenshotOfWindow(windowId, new Executor() {
+                @Override public void execute(Runnable command) { command.run(); }
+            }, cb);
+            else s.takeScreenshot(0, new Executor() {
+                @Override public void execute(Runnable command) { command.run(); }
+            }, cb);
+        } catch (Throwable t) {
+            try {
+                s.takeScreenshot(0, new Executor() {
+                    @Override public void execute(Runnable command) { command.run(); }
+                }, cb);
+            } catch (Throwable t2) { result.set("error: " + t2); latch.countDown(); }
+        }
         try {
             latch.await(3, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

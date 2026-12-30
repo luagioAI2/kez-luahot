@@ -310,7 +310,7 @@ end
 
 local function captureAndSend()
     if not st.streaming then return end
-    local ok, img = pcall(dex.call, "shot", 360, 55)
+    local ok, img = pcall(dex.call, "shot", 360, 55, st.block and "true" or "false")
     if not ok or type(img) ~= "string" or #img < 100 then
         say("shot failed: " .. tostring(img))
         return
