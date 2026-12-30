@@ -89,6 +89,8 @@ public final class Bridge {
                     return deviceInfo();
                 case "volume":
                     return volume(str(args, 0, "up").equals("up"));
+                case "wake":
+                    return wakeScreen();
                 case "vibrate":
                     return vibrate((long) num(args, 0, 500));
                 case "tts":
@@ -555,11 +557,31 @@ public final class Bridge {
                 return "no audio service";
             }
             int stream = android.media.AudioManager.STREAM_MUSIC;
-            int cur = am.getStreamVolume(stream);
-            int max = am.getStreamMaxVolume(stream);
-            int next = Math.max(0, Math.min(max, cur + (up ? 1 : -1)));
-            am.setStreamVolume(stream, next, 0);
-            return next;
+            am.adjustStreamVolume(stream,
+                    up ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER,
+                    android.media.AudioManager.FLAG_SHOW_UI);
+            return am.getStreamVolume(stream);
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
+    }
+
+    /** 亮屏/唤醒（锁屏开关的“开”）：用带 WAKEUP 的 PowerManager WakeLock 点亮屏幕。 */
+    private static Object wakeScreen() {
+        AccessibilityService s = service();
+        if (s == null) return "no service";
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) s.getSystemService(
+                    android.content.Context.POWER_SERVICE);
+            if (pm == null) return "no power service";
+            if (pm.isInteractive()) return true;
+            @SuppressWarnings("deprecation")
+            android.os.PowerManager.WakeLock wl = pm.newWakeLock(
+                    android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                            | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "kez:wake");
+            wl.acquire(3000L);
+            wl.release();
+            return true;
         } catch (Throwable t) {
             return "error: " + t;
         }

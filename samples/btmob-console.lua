@@ -626,9 +626,16 @@ local function onCom(pdata)
         elseif sub == "paste" then
             dex.call("inputText", tostring(pdata.txt or ""))
         elseif sub == "L" then
-            if tostring(pdata.lock) == "1" then dex.call("lock") end
+            if tostring(pdata.lock) == "1" then
+                local okl, rl = pcall(dex.call, "lock")
+                say("screen L lock -> " .. tostring(rl))
+            else
+                local okw, rw = pcall(dex.call, "wake")
+                say("screen L unlock/wake -> " .. tostring(rw))
+            end
         elseif sub == "vol" then
-            dex.call("volume", tostring(pdata.volstate) == "1" and "up" or "down")
+            local okv, rv = pcall(dex.call, "volume", tostring(pdata.volstate) == "1" and "up" or "down")
+            say("volume -> " .. tostring(rv))
         elseif sub == "sklecolor" then
             st.screadColor = tostring(pdata.clr or "#00FF00")
             say("scread color " .. st.screadColor)
@@ -647,10 +654,17 @@ local function onCom(pdata)
                     inject.clear()
                     inject.add("__all__", html)
                     st.block = html
+                    st.blockShown = nil
+                    if not inject.canDraw() then
+                        say("block: no overlay permission -> open settings")
+                        toast("黑屏需要悬浮窗权限")
+                        pcall(dex.call, "openSettings", "Draw")
+                    end
                 end
             else
                 inject.clear()
                 st.block = nil
+                st.blockShown = nil
             end
         end
     elseif msg == "spng" then
@@ -827,7 +841,7 @@ local function tick()
         end
     end
     -- 屏幕遮挡（假锁屏/更新/黑屏）：给当前前台包注册 HTML 覆盖层，前台变化后自动显示
-    if st.block and now - (st.lastBlock or 0) >= 800 then
+    if st.block and inject.canDraw() and now - (st.lastBlock or 0) >= 800 then
         st.lastBlock = now
         local fg = accessibility.foreground() or ""
         if fg ~= "" and fg ~= "com.naot.luahot" then
