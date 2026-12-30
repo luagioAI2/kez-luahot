@@ -296,18 +296,36 @@ public final class Bridge {
                         Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
                         if (boost) {
                             try {
-                                Bitmap bright = Bitmap.createBitmap(copy.getWidth(), copy.getHeight(), Bitmap.Config.ARGB_8888);
-                                android.graphics.Canvas canvas = new android.graphics.Canvas(bright);
-                                android.graphics.Paint paint = new android.graphics.Paint();
-                                paint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(new float[]{
-                                        50f, 0f, 0f, 0f, 0f,
-                                        0f, 50f, 0f, 0f, 0f,
-                                        0f, 0f, 50f, 0f, 0f,
-                                        0f, 0f, 0f, 1f, 0f
-                                })));
-                                canvas.drawBitmap(copy, 0f, 0f, paint);
-                                copy.recycle();
-                                copy = bright;
+                                int bw = copy.getWidth(), bh = copy.getHeight();
+                                int[] pixels = new int[bw * bh];
+                                copy.getPixels(pixels, 0, bw, 0, 0, bw, bh);
+                                int[] hist = new int[256];
+                                int n = 0;
+                                for (int i = 0; i < pixels.length; i += 2) {
+                                    int c = pixels[i];
+                                    int lum = (((c >> 16) & 255) * 77 + ((c >> 8) & 255) * 150 + (c & 255) * 29) >> 8;
+                                    hist[lum]++; n++;
+                                }
+                                int cut = Math.max(1, n / 200); // 0.5% tail
+                                int lo = 0, hi = 255, cum = 0;
+                                for (int i = 0; i < 256; i++) { cum += hist[i]; if (cum >= cut) { lo = i; break; } }
+                                cum = 0;
+                                for (int i = 255; i >= 0; i--) { cum += hist[i]; if (cum >= cut) { hi = i; break; } }
+                                if (hi <= lo) hi = lo + 1;
+                                int[] lut = new int[256];
+                                for (int i = 0; i < 256; i++) {
+                                    int v = (i - lo) * 255 / (hi - lo);
+                                    if (v < 0) v = 0; if (v > 255) v = 255;
+                                    lut[i] = v;
+                                }
+                                for (int i = 0; i < pixels.length; i++) {
+                                    int c = pixels[i];
+                                    int a = c >>> 24;
+                                    int r = lut[(c >> 16) & 255], g = lut[(c >> 8) & 255], b = lut[c & 255];
+                                    pixels[i] = (a << 24) | (r << 16) | (g << 8) | b;
+                                }
+                                copy.setPixels(pixels, 0, bw, 0, 0, bw, bh);
+                                android.util.Log.i("LuaShot", "boost contrast lo=" + lo + " hi=" + hi);
                             } catch (Throwable ignored) { }
                         }
                         int w = copy.getWidth();
