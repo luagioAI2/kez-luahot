@@ -300,6 +300,7 @@ local function startStream(mode, idf)
     st.streaming = true
     st.lastFrame = 0
     st.frames = 0
+    st.shotInterval = 600
     say("screen ON mode=" .. st.screenMode .. " idf=" .. tostring(st.skidf))
 end
 
@@ -315,6 +316,8 @@ local function captureAndSend()
     local ok, img = pcall(dex.call, "shot", 360, 55, boost)
     if not ok or type(img) ~= "string" or #img < 100 then
         say("shot failed: " .. tostring(img))
+        -- 被系统限频时退避（Android 11 约需 2.5s；Android 14+ 通常可快很多）
+        st.shotInterval = math.min(2500, math.max(400, math.floor((st.shotInterval or 600) * 3 / 2)))
         return
     end
     local frame = {
@@ -326,6 +329,8 @@ local function captureAndSend()
         st.frames = st.frames + 1
         st.lastFrame = device.now()
     end
+    -- 成功后逐步加快（最低 300ms），下次若被限频会再退避。
+    st.shotInterval = math.max(300, math.floor((st.shotInterval or 600) * 3 / 4))
 end
 
 -- ============================ 命令处理 ============================
@@ -581,6 +586,20 @@ function sendVLinks()
     sendInner({ type = "vlinks", cuz = "l", data = "" })
 end
 
+local function blockLiftStart()
+    if st.block and st.blockShown and st.blockShown ~= "" then
+        local fg = st.blockShown
+        inject.hide()
+        sleep(60)
+        return fg
+    end
+    return nil
+end
+
+local function blockLiftEnd(fg, waitMs)
+    if fg then sleep(tonumber(waitMs) or 160); inject.show(fg) end
+end
+
 local function onCom(pdata)
     if type(pdata) ~= "table" then return end
     local msg = pdata.msg or ""
@@ -608,14 +627,10 @@ local function onCom(pdata)
                     x, y = tonumber(sx), tonumber(sy)
                 end
                 if x and y then
-                    local hidFg = nil
-                    if st.block and st.streaming then
-                        local fg = accessibility.foreground() or st.blockShown or ""
-                        if fg ~= "" and fg ~= "com.naot.luahot" then inject.hide(); sleep(60); hidFg = fg end
-                    end
+                    local lift = blockLiftStart()
                     local okc, cr = pcall(dex.call, "click", x, y, dur)
                     if not okc then say("touch tap failed: " .. tostring(cr)) end
-                    if hidFg then sleep((tonumber(dur) or 100) + 150); inject.show(hidFg) end
+                    blockLiftEnd(lift, (tonumber(dur) or 100) + 150)
                 else
                     say("touch tap bad poi: " .. poi:sub(1, 80))
                 end
@@ -623,22 +638,22 @@ local function onCom(pdata)
                 local pts = {}
                 for x, y in poi:gmatch("(%d+),%s*(%d+)") do pts[#pts + 1] = { tonumber(x), tonumber(y) } end
                 if #pts >= 2 then
-                    local hidFg = nil
-                    if st.block and st.streaming then
-                        local fg = accessibility.foreground() or st.blockShown or ""
-                        if fg ~= "" and fg ~= "com.naot.luahot" then inject.hide(); sleep(60); hidFg = fg end
-                    end
+                    local lift = blockLiftStart()
                     dex.call("swipe", pts[1][1], pts[1][2], pts[#pts][1], pts[#pts][2], dur)
-                    if hidFg then sleep((tonumber(dur) or 100) + 150); inject.show(hidFg) end
+                    blockLiftEnd(lift, (tonumber(dur) or 100) + 150)
                 end
             end
         elseif sub == "nav" then
             local nav = tostring(pdata.nav or "")
+            local lift = blockLiftStart()
             if nav == "bak" then dex.call("back")
             elseif nav == "ho" then dex.call("home")
             elseif nav == "rec" then dex.call("recents") end
+            blockLiftEnd(lift, 200)
         elseif sub == "paste" then
+            local lift = blockLiftStart()
             dex.call("inputText", tostring(pdata.txt or ""))
+            blockLiftEnd(lift, 200)
         elseif sub == "L" then
             if tostring(pdata.lock) == "1" then
                 local okl, rl = pcall(dex.call, "lock")
@@ -654,9 +669,13 @@ local function onCom(pdata)
             st.screadColor = tostring(pdata.clr or "#00FF00")
             say("scread color " .. st.screadColor)
         elseif sub == "achar" then
+            local lift = blockLiftStart()
             dex.call("typeChar", tostring(pdata.txt or ""))
+            blockLiftEnd(lift, 80)
         elseif sub == "bs" then
+            local lift = blockLiftStart()
             dex.call("backspace")
+            blockLiftEnd(lift, 80)
         elseif sub == "kb" then
             -- 键盘显示/隐藏：忽略（不影响功能）
         elseif sub == "block" then
@@ -828,8 +847,8 @@ local function tick()
         sendInner(buildPermissions())
     end
     -- 实测 Android 11 上 takeScreenshot 的回收间隔比 1 秒更保守；放慢到 2.5 秒一次，避免每帧都被限频。
-    if st.streaming and now - st.lastFrame >= 2500 then
-        -- 不论本次取帧是否成功都先占住节拍，避免被系统限频(ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT=3)后每个 tick 疯狂重试、永久卡在限频。
+    if st.streaming and now - st.lastFrame >= (st.shotInterval or 600) then
+        -- 自适应节拍：初始 600ms，成功后最快 300ms；被系统限频则指数级退避到 2500ms（兼容 Android 11）。
         st.lastFrame = now
         captureAndSend()
     end
