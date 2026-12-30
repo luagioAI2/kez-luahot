@@ -293,7 +293,7 @@ public final class Bridge {
                     if (bitmap == null) {
                         result.set("null bitmap");
                     } else {
-                        Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
+                        Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, true);
                         if (boost) {
                             try {
                                 int bw = copy.getWidth(), bh = copy.getHeight();

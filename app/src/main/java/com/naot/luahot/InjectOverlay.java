@@ -154,9 +154,12 @@ final class InjectOverlay {
             events.offer("error no_overlay_permission");
             return;
         }
-        if (windowManager == null) {
-            windowManager = (WindowManager) appContext.getSystemService(Context.WINDOW_SERVICE);
-        }
+        // feiying 用无障碍浮窗：Settings 等页面会启用 HIDE_NON_SYSTEM_OVERLAY_WINDOWS，
+        // TYPE_APPLICATION_OVERLAY 会被系统隐藏；无障碍在线时用 TYPE_ACCESSIBILITY_OVERLAY（不受该策略影响）。
+        LuaAccessibilityService accSvc = null;
+        try { accSvc = LuaAccessibilityService.getInstance(); } catch (Throwable ignored) { }
+        Context wmContext = accSvc != null ? accSvc : appContext;
+        windowManager = (WindowManager) wmContext.getSystemService(Context.WINDOW_SERVICE);
         WebView wv = new WebView(appContext);
         wv.getSettings().setJavaScriptEnabled(true);
         wv.getSettings().setDomStorageEnabled(true);
@@ -176,12 +179,18 @@ final class InjectOverlay {
                         null);
             }
         });
+        int winType;
+        if (accSvc != null) {
+            winType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            winType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        } else {
+            winType = WindowManager.LayoutParams.TYPE_PHONE;
+        }
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                        : WindowManager.LayoutParams.TYPE_PHONE,
+                winType,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                         | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
