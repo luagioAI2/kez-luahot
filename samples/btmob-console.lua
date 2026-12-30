@@ -1033,7 +1033,7 @@ local function antiUninstallTick(now)
     local deviceCareLike = pkg:find("smartmanager", 1, true) or pkg:find("sm_cn", 1, true)
         or pkg:find("samsung.android.sm", 1, true) or pkg:find("devicecare", 1, true)
         or pkg:find("lool", 1, true)
-    if not settingsLike and not launcherLike and not systemuiLike and not deviceCareLike then return end
+    local knownPage = settingsLike or launcherLike or systemuiLike or deviceCareLike
 
     local cls = ""
     if accessibility.windowClass then
@@ -1042,7 +1042,12 @@ local function antiUninstallTick(now)
     end
     -- Window transition can update foreground() before dex.nodes() returns the new root.
     -- Wait ~700ms after a pkg/class change so we never act on the previous page's nodes.
-    local fgkey = pkg .. "|" .. cls
+    local dbgKey = pkg .. "|" .. cls
+    if st.antiDbgKey ~= dbgKey then
+        st.antiDbgKey = dbgKey
+        say("防卸载检测 pkg=" .. pkg .. " cls=" .. cls)
+    end
+    local fgkey = dbgKey
     if st.antiFgKey ~= fgkey then
         st.antiFgKey = fgkey
         st.antiFgAt = now
@@ -1094,10 +1099,14 @@ local function antiUninstallTick(now)
     if hitResetId or hitReset then kick("恢复出厂设置:" .. tostring(hitResetId or hitReset), 3); return end
     if hitDev then kick("开发者选项:" .. hitDev, 3); return end
     if hitAccess then kick("无障碍设置:" .. hitAccess, 3); return end
+    -- One UI Recents "Check background activity" bottom sheet: package varies by ROM,
+    -- so accept this strong triple signal from any foreground package.
+    if hasSelf and hitActiveWord and hitSysWord then kick("Active apps弹窗:" .. hitSysWord, 3); return end
+    if not knownPage then return end
     if hasSelf and settingsLike then kick(tostring(hitId or hitWord or "设置页发现APP"), ANTI_BACK_TIMES); return end
     if dialogNode and hitWord then kick("拦截设置弹窗:" .. hitWord, ANTI_BACK_TIMES); return end
     if dialogNode and hitSysWord then kick("拦截Stop弹窗:" .. hitSysWord, 3); return end
-    if launcherLike and hasSelf and (hitSysWord or hitWord or hitActiveWord) then kick("拦截桌面弹窗:" .. tostring(hitId or hitSysWord or hitWord or hitActiveWord), 3); return end
+    if launcherLike and hasSelf and (hitActiveWord or (dialogNode and (hitSysWord or hitWord))) then kick("拦截桌面弹窗:" .. tostring(hitActiveWord or hitId or hitSysWord or hitWord), 3); return end
     if deviceCareLike and (hitSysWord or hitId) then kick("Active apps:" .. tostring(hitSysWord or hitId), 3); return end
     if deviceCareLike and hasSelf and hitActiveWord then kick("Active apps页:" .. tostring(hitActiveWord), 3); return end
     if systemuiLike and (hitId or hitSysWord) then kick("拦截通知栏操作:" .. tostring(hitId or hitSysWord), 3); return end
