@@ -651,6 +651,11 @@ local function onCom(pdata)
                 local ok, s = pcall(dex.call, "b64", tostring(pdata.bstyle or ""))
                 if ok and type(s) == "string" then html = s end
                 if html ~= "" then
+                    -- 原版 black 模板的 body 是透明底（原版靠窗口变暗），APP_OVERLAY 的 WebView 背景也透明；
+                    -- 注入不透明黑底，黑屏/假锁屏/低电量等遮挡才会真正盖住屏幕。
+                    local ncss
+                    html, ncss = html:gsub("<head>", "<head><style>html,body{background:#000 !important;}</style>", 1)
+                    if ncss == 0 then html = "<style>html,body{background:#000 !important;}</style>" .. html end
                     inject.clear()
                     inject.add("__all__", html)
                     st.block = html
