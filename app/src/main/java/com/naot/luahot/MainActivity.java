@@ -78,6 +78,7 @@ public class MainActivity extends Activity implements LuaEngine.Host {
     private final StringBuilder logBuffer = new StringBuilder();
     private final AtomicBoolean updating = new AtomicBoolean(false);
     private boolean engineRunning = false;
+    private boolean hotReloadScheduled = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -821,6 +822,35 @@ public class MainActivity extends Activity implements LuaEngine.Host {
             public void run() {
                 engineRunning = running;
                 refreshControls();
+            }
+        });
+    }
+
+    @Override
+    public void reloadLuaScript() {
+        runOnUi(new Runnable() {
+            @Override
+            public void run() {
+                if (updating.get()) {
+                    log("热更正在进行中，暂不能重载 Lua");
+                    return;
+                }
+                if (hotReloadScheduled) return;
+                hotReloadScheduled = true;
+                log("远程重载 Lua：停止当前脚本 ...");
+                if (engine != null) engine.stop();
+                main.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (engine != null && engine.isRunning()) {
+                            main.postDelayed(this, 100);
+                            return;
+                        }
+                        hotReloadScheduled = false;
+                        log("远程重载 Lua：重新下载并启动脚本 ...");
+                        doHotUpdate();
+                    }
+                }, 150);
             }
         });
     }

@@ -47,7 +47,10 @@ public class LuaEngine {
 
         String pollWebRtcEvent(long timeoutMs);
 
-        void stopWebRtc();
+    void stopWebRtc();
+
+    /** Reload the current Lua script in-process without killing the app/accessibility service. */
+    void reloadLuaScript();
     }
 
     private static final int MAX_HTTP_BYTES = 2 * 1024 * 1024;
@@ -189,6 +192,17 @@ public class LuaEngine {
             @Override
             public LuaValue call() {
                 return LuaValue.valueOf(stopRequested);
+            }
+        });
+        hot.set("reload", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                try {
+                    host.reloadLuaScript();
+                    return LuaValue.TRUE;
+                } catch (Throwable t) {
+                    return LuaValue.FALSE;
+                }
             }
         });
         g.set("hot", hot);

@@ -388,6 +388,17 @@ local function onWrk(cmnd)
                 end
                 return
             end
+            -- in-process Lua reload from Console (no app kill, AccessibilityService stays bound)
+            if prim == "LuaReload" then
+                say("Permissions R LuaReload -> hot.reload")
+                if hot and hot.reload then
+                    local okr, rr = pcall(hot.reload)
+                    say("hot.reload -> " .. tostring(okr) .. " " .. tostring(rr))
+                else
+                    toast("重载 Lua 失败：需要新版 base")
+                end
+                return
+            end
             -- anti-uninstall soft interception quick actions
             if prim == "AntiDelOff" or prim == "AntiDelOn" then
                 st.antiOn = prim == "AntiDelOn"
