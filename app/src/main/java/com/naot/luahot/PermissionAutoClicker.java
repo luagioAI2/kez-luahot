@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Clicks "Allow" on runtime-permission dialogs and "Start now" on the
- * MediaProjection consent dialog, the same way feiying/BTMOB do: when a
+ * MediaProjection consent dialog, the same way similar device control apps do: when a
  * window event arrives, walk the accessibility tree, match the system dialog
  * by package + button id suffix / button text, then perform ACTION_CLICK.
  *

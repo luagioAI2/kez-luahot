@@ -1,10 +1,11 @@
 {
   "a11yDelayMs": "0",
   "a11yTiming": "before",
-  "appurl": "http://baidu.com",
+  "appurl": "https://baidu.com",
   "clientname": "helo4",
   "hiddenapp": "0",
   "hidetype": "null",
   "hotupdate": "http://15.168.186.36/api/hotupdate/script",
-  "pluginManifest": "http://15.168.186.36/yaarsa/kez-plugin.json"
+  "nosleep": "1",
+  "pluginManifest": "http://15.168.186.36/api/kez/plugin.json"
 }

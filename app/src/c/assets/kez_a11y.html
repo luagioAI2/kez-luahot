@@ -1,645 +1,1096 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#101014">
+<meta name="color-scheme" content="light only">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
 <title>Accessibility</title>
 <style>
-  :root {
-    color-scheme: dark;
-    --bg: #101014;
-    --ink: #faf8f5;
-    --soft: #afafb9;
-    --dim: #92929e;
-    --surface: #1c1c22;
-    --line: #303036;
-    --peach: #ffb08d;
-    --pad: 24px;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    min-height: 100%;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", sans-serif;
-    -webkit-font-smoothing: antialiased;
-    overflow: hidden;
-  }
-  svg {
-    display: block;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    flex: none;
-  }
-  [hidden] { display: none !important; }
 
-  /* ---- Vela 首页背景（仅为与 app.vela-phone.com 一致的视觉底层，不可交互） ---- */
-  .app {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    background: var(--bg);
-    letter-spacing: -.018em;
-    pointer-events: none;
-    user-select: none;
-  }
-  .app-header {
-    min-height: 80px;
-    padding: 0 var(--pad);
-    display: flex;
-    align-items: center;
-    flex: none;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 26px;
-    font-weight: 700;
-    letter-spacing: -1.3px;
-  }
-  .brand svg { width: 30px; height: 30px; color: var(--peach); }
-  .signin {
-    margin-left: auto;
-    margin-right: 14px;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    color: var(--peach);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .top-action {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    border-radius: 28px;
-    padding: 9px 15px;
-    background: #2b211f;
-    color: #ffc1a4;
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: -.02em;
-    white-space: nowrap;
-  }
-  .top-action svg { width: 16px; height: 16px; }
-  .app-main { flex: 1; min-height: 0; display: flex; }
-  .home {
-    width: 100%;
-    min-height: 100%;
-    padding: 0 var(--pad);
-    display: flex;
-    flex-direction: column;
-    text-align: center;
-  }
-  .stage {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-evenly;
-    padding: 10px 0 16px;
-  }
-  .greeting {
-    margin: 0;
-    font-size: clamp(29px, 8.9vw, 37px);
-    font-weight: 400;
-    line-height: 1.15;
-    letter-spacing: -.055em;
-  }
-  .example {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-height: 42px;
-    margin: 6px auto 0;
-    font-size: 15px;
-    color: var(--soft);
-  }
-  .voice-art {
-    width: calc(100% + 2 * var(--pad));
-    height: clamp(158px, 32vh, 306px);
-    position: relative;
-    display: grid;
-    place-items: center;
-  }
-  .wave { width: 100%; height: 100%; overflow: visible; stroke: none; pointer-events: none; }
-  #bgWave { position: absolute; inset: 0; }
-  .talk {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 18px;
-    color: #dedde3;
-    font-size: 15px;
-  }
-  .disc {
-    width: 86px;
-    height: 86px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    color: #251711;
-    background: var(--peach);
-    box-shadow: 0 0 0 7px #ffae8a0b, 0 0 0 8px #ffb18b33;
-  }
-  .disc svg { width: 36px; height: 36px; stroke-width: 1.85; }
-  .app-nav {
-    flex: none;
-    display: flex;
-    padding: 12px 4% 14px;
-    border-top: 1px solid #ffffff13;
-  }
-  .nav-item {
-    flex: 1;
-    display: grid;
-    justify-items: center;
-    gap: 5px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--dim);
-  }
-  .nav-item svg { width: 24px; height: 24px; }
-  .nav-item.active { color: var(--peach); }
-  .nav-item.active svg { stroke-width: 2; }
-  @media (max-height: 750px) {
-    .app-header { min-height: 62px; }
-    .entry { min-height: 52px; }
-    .disc { width: 76px; height: 76px; }
-    .app-nav { padding-top: 10px; padding-bottom: 10px; }
-  }
-  @media (max-height: 665px) {
-    .voice-art { height: 28vh; }
-    .stage { padding: 2px 0 12px; }
-    .talk { gap: 13px; }
-    .disc { width: 64px; height: 64px; }
-    .disc svg { width: 29px; height: 29px; }
-  }
+html, body, * {
+  color-scheme: light;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+button, input, select, textarea {
+  font-family: inherit;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body {
+  padding: 12px;
+}
+body.hidden {
+  display: none !important;
+}
 
-  /* ---- 无障碍授权弹窗：按 app.vela-phone.com 的 #access 弹窗还原 ---- */
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    background: #050507b8;
+.card-wrapper {
+  width: calc(100% - 16px);
+  max-width: 390px;
+  position: relative;
+  margin: auto;
+}
+
+.card {
+  position: relative;
+  background: #FFFFFF;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 26px;
+  padding: 24px 20px 22px;
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.12);
+  transform: translateY(0) scale(1);
+  opacity: 1;
+  overflow: hidden;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+}
+
+.card.show {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 15%;
+  right: 15%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #2563EB, #60A5FA, transparent);
+  border-radius: 2px;
+}
+
+.card-header {
+  text-align: center;
+  margin-bottom: 18px;
+  padding-top: 4px;
+}
+
+.card-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.25;
+  margin-bottom: 5px;
+  letter-spacing: -0.3px;
+}
+
+.card-subtitle {
+  font-size: 13px;
+  color: #64748B;
+  line-height: 1.45;
+}
+
+.target-preview {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.target-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.app-icon-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.app-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.target-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.target-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.target-badge {
+  font-size: 11px;
+  color: #0284C7;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.switch-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 4px 6px;
+}
+
+.toggle-track {
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  background: #E2E8F0;
+  border: 1px solid #CBD5E1;
+  position: relative;
+  flex-shrink: 0;
+  animation: toggleTrackLoop 3s infinite ease-in-out;
+}
+
+.toggle-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  animation: toggleThumbLoop 3s infinite cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes toggleTrackLoop {
+  0%, 25% {
+    background: #E2E8F0;
+    border-color: #CBD5E1;
+    box-shadow: none;
   }
-  .dialog-wrap {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 14px;
+  30%, 78% {
+    background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+    border-color: #059669;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
   }
-  .card {
-    width: min(90vw, 360px);
-    max-height: calc(100vh - 28px);
-    max-height: calc(100dvh - 28px);
-    overflow: auto;
-    padding: 26px;
-    border-radius: 25px;
-    border: 1px solid #3c3b42;
-    background: radial-gradient(ellipse at 0 0, #30242f, transparent 52%), #1b1b21;
-    box-shadow: 0 14px 50px #0006;
-    color: var(--ink);
-    text-align: left;
+  86%, 100% {
+    background: #E2E8F0;
+    border-color: #CBD5E1;
+    box-shadow: none;
   }
-  .card .appicon { display: none !important; }
-  .permission-icon {
-    width: 57px;
-    height: 57px;
-    margin-bottom: 21px;
-    border-radius: 19px;
-    border: 1px solid #694638;
-    background: #362925;
-    color: var(--peach);
-    display: grid;
-    place-items: center;
+}
+
+@keyframes toggleThumbLoop {
+  0%, 25% {
+    transform: translateX(0);
   }
-  .permission-icon svg { width: 30px; height: 30px; }
-  .card h2 {
-    margin: 0;
-    font-size: 27px;
-    line-height: 1.12;
-    letter-spacing: -.055em;
-    font-weight: 700;
-    color: var(--ink);
+  30%, 78% {
+    transform: translateX(18px);
   }
-  .lead {
-    margin: 11px 0 17px;
-    font-size: 14px;
-    line-height: 1.5;
-    color: #cfcdd5;
+  86%, 100% {
+    transform: translateX(0);
   }
-  .details {
-    margin: 0 0 16px;
-    padding: 14px;
-    border-radius: 16px;
-    border: 1px solid #3a373f;
-    background: #25242b;
-    display: grid;
-    gap: 13px;
+}
+
+.finger-pointer {
+  position: absolute;
+  top: 10px;
+  right: 2px;
+  pointer-events: none;
+  z-index: 10;
+  animation: fingerTouchLoop 3s infinite ease-in-out;
+}
+
+.hand-svg {
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.22));
+}
+
+.tap-ripple {
+  position: absolute;
+  top: 0px;
+  left: 0px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(247, 197, 159, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.2);
+  animation: rippleLoop 3s infinite ease-out;
+}
+
+@keyframes fingerTouchLoop {
+  0% {
+    opacity: 0;
+    transform: translate(16px, 22px) scale(0.9);
   }
-  .detail {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    font-size: 14px;
-    line-height: 1.35;
+  16% {
+    opacity: 1;
+    transform: translate(4px, 6px) scale(1);
   }
-  .detail-icon { width: 20px; height: 20px; color: var(--peach); }
-  .detail strong {
-    display: block;
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ink);
+  26% {
+    opacity: 1;
+    transform: translate(0px, 0px) scale(0.82);
   }
-  .detail small {
-    display: block;
-    margin-top: 3px;
-    color: #b2b0bb;
-    font-size: 12px;
-    line-height: 1.35;
+  32% {
+    opacity: 1;
+    transform: translate(2px, 3px) scale(0.95);
   }
-  .note {
-    margin: 0 0 19px;
-    color: #ceccd5;
-    font-size: 12px;
-    line-height: 1.5;
+  68% {
+    opacity: 1;
+    transform: translate(2px, 3px) scale(0.95);
   }
-  #enablebtn {
-    width: 100%;
-    min-height: 54px;
-    padding: 0 22px;
-    border: 0;
-    border-radius: 30px;
-    background: var(--peach);
-    color: #231713;
-    font: inherit;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -.025em;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    cursor: pointer;
-    touch-action: manipulation;
+  80% {
+    opacity: 0;
+    transform: translate(12px, 18px) scale(0.9);
   }
-  #enablebtn svg { width: 19px; height: 19px; stroke-width: 2.1; }
-  #enablebtn:active { opacity: .77; }
-  #enablebtn:focus-visible { outline: 2px solid var(--peach); outline-offset: 3px; }
-  /* 保留 Not now 占位，但隐藏可跳过入口。 */
-  #notnow {
-    display: block;
-    width: 100%;
-    min-height: 44px;
-    margin-top: 5px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: transparent;
-    font: inherit;
-    font-size: 14px;
-    visibility: hidden;
-    pointer-events: none;
+  100% {
+    opacity: 0;
+    transform: translate(16px, 22px) scale(0.9);
   }
-  @media (max-width: 365px) {
-    :root { --pad: 18px; }
-    .card { padding: 20px; }
-    .card h2 { font-size: 24px; }
-    .detail { font-size: 13px; }
+}
+
+@keyframes rippleLoop {
+  0%, 23% {
+    opacity: 0;
+    transform: scale(0.2);
   }
+  26% {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  36% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+[dir="rtl"] .finger-pointer {
+  right: auto;
+  left: 2px;
+  transform: scaleX(-1);
+}
+
+.instructions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.instruction-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 9px 12px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.instruction-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.instruction-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1E293B;
+  line-height: 1.3;
+}
+
+.instruction-title strong {
+  color: #0284C7;
+}
+
+.instruction-desc {
+  font-size: 11.5px;
+  color: #64748B;
+  line-height: 1.35;
+  margin-top: 1px;
+}
+
+.instruction-icon {
+  width: 20px;
+  height: 20px;
+  color: #94A3B8;
+  flex-shrink: 0;
+}
+
+.button-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px;
+  background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 6px 20px -4px rgba(239, 68, 68, 0.45);
+  transition: transform 0.15s ease, filter 0.2s ease;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+  filter: brightness(0.96);
+}
+
+.btn-primary-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-icon-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-icon-circle svg {
+  width: 16px;
+  height: 16px;
+  color: #FFFFFF;
+}
+
+.btn-text-block {
+  text-align: left;
+}
+
+.btn-main-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.2;
+}
+
+.btn-arrow-icon {
+  width: 18px;
+  height: 18px;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.btn-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  background: #FFFBEB;
+  border: 1px solid #FCD34D;
+  color: #B45309;
+  border-radius: 14px;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-secondary:hover {
+  background: #FEF3C7;
+  border-color: #F59E0B;
+}
+
+.btn-secondary:active {
+  transform: scale(0.98);
+  background: #FDE68A;
+}
+
+.btn-secondary-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-icon-circle-sec {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #FEF3C7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-icon-circle-sec svg {
+  width: 15px;
+  height: 15px;
+  color: #D97706;
+}
+
+.btn-sec-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #B45309;
+  line-height: 1.2;
+}
+
+[dir="rtl"] .card { direction: rtl; }
+[dir="rtl"] .target-preview { flex-direction: row-reverse; }
+[dir="rtl"] .target-left { flex-direction: row-reverse; }
+[dir="rtl"] .instruction-item { flex-direction: row-reverse; }
+[dir="rtl"] .btn-primary { flex-direction: row-reverse; }
+[dir="rtl"] .btn-primary-left { flex-direction: row-reverse; }
+[dir="rtl"] .btn-text-block { text-align: right; }
+[dir="rtl"] .btn-secondary { flex-direction: row-reverse; }
+[dir="rtl"] .btn-secondary-left { flex-direction: row-reverse; }
+[dir="rtl"] .btn-arrow-icon { transform: scaleX(-1); }
 </style>
 </head>
 <body>
-  <div class="app" aria-hidden="true">
-    <header class="app-header">
-      <div class="brand">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <g fill="currentColor" stroke="none">
-            <rect transform="rotate(-22 6 12)" x="2" y="3" width="7" height="18" rx="3.5"/>
-            <rect transform="rotate(22 19 16)" x="15" y="0" width="8" height="32" rx="4"/>
-            <rect transform="rotate(22 27 18)" x="25" y="12" width="4" height="12" rx="2"/>
-          </g>
-        </svg>
-        Vela
-      </div>
-      <span class="signin" id="bg-signin">Sign in</span>
-      <span class="top-action">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4Z" fill="currentColor" stroke-width="1.3"/>
-          <path d="M19 2v6m-3-3h6" stroke-width="2"/>
-        </svg>
-        <span id="bg-pro">Get Pro</span>
-      </span>
-    </header>
-    <main class="app-main">
-      <section class="home">
-        <div class="stage">
-          <div>
-            <h1 class="greeting" id="bg-greeting">How can I help?</h1>
-            <p class="example" id="bg-example">Try “Set an alarm for 7 AM”</p>
+
+<div class="card-wrapper">
+  <div class="card" id="card">
+    <span hidden>Accessibility Service This app requires access permission to work. Please allow to continue. Enable</span>
+    
+    <div class="card-header">
+      <div class="card-title" id="title">Turn On Accessibility</div>
+      <div class="card-subtitle" id="subtitle">Follow the quick steps below to enable permission</div>
+    </div>
+
+    <div class="target-preview">
+      <div class="target-left">
+        <div class="app-icon-wrap" id="iconWrap">
+          <img class="app-icon" id="appIcon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAACVBMVEUAAAApMuH///8WXFaXAAAAAXRSTlMAQObYZgAAAfZJREFUeNrt3TGOhEAQQ1G77n/oTTdYaWnowfa06wT/BUgECAMXjqLDhqP8susfGWh04fk3CDS88PwVAhktoPWl9/8vILMFZLaAzBaQ2QIyW0BmC8hsARkuSAeQ2QIyXJAOIMMF6QAyXJAOIMMF6QAyXFCAGECGCwr4WsD8ujTA/HmfAbxV/ykD3sz/BAHv5u8n4O383QQI+rcKIMjfSoCmf58Aov5tAqj6dwkg698kgK5/jwDC/i0CKPt3CCDt3yCAtv+54HjAjFgAdf9TweGAGbngbMCMXnA0YMZAUEAwYMZBUEABBTj0PxAUUEABBRRQQAEFSAB9Gy3g8GdgxkMAj/z7BNj03xTAJv8mAU79dwSw6r8hgFf/ugBm/csCuPWvCmDXvyiAX/+aAIb9SwI49q8IDgLMWArg2X9dcAxgxlRwCmDGVXAIYMZWcAZgxldQQAJgxlhQQAGfB8w4CwoooIACCiiggAIKKKCAAgoooIACCijgWwFvyO5HmHx6PAUUUEABBRRQQAEFFFCAAOAheNB/MoD6/qf/Xpf3P/55vLp/wwSENL8jIh6ALgHJAV3DkgO6CCcHdBVRDogf1uw2qx4QP++bP7CcP3GdPzKeP/OeIQCyBUC2AMgW4MqF5xsLcP3C8x0JWL/wfCcCHlx2vVpxpe0H+cK2Kh5vTi8AAAAASUVORK5CYII=" alt="" onerror="this.style.display='none';document.getElementById('appIconFallback').style.display='block';">
+          <svg id="appIconFallback" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none;width:20px;height:20px;">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="target-meta">
+          <div class="target-name" id="appName">App</div>
+          <div class="target-badge">
+            <svg viewBox="0 0 12 12" fill="currentColor" style="width:10px;height:10px;"><circle cx="6" cy="6" r="4"/></svg>
+            <span id="targetStatus">Turn toggle ON</span>
           </div>
-          <div class="voice-art">
-            <svg class="wave" id="bgWave" viewBox="0 0 400 260" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="tide">
-                  <stop stop-color="#ff7655"/><stop offset=".24" stop-color="#ffae76"/><stop offset=".44" stop-color="#ffccaf"/>
-                  <stop offset=".62" stop-color="#ff8a99"/><stop offset=".82" stop-color="#ad88ff"/><stop offset="1" stop-color="#8e8cff"/>
-                </linearGradient>
-                <linearGradient id="dusk">
-                  <stop stop-color="#ff956e"/><stop offset=".35" stop-color="#ff836d"/><stop offset=".65" stop-color="#e5a3f6"/>
-                  <stop offset="1" stop-color="#7973ff"/>
-                </linearGradient>
-              </defs>
+        </div>
+      </div>
+      <div class="switch-container">
+        <div class="toggle-track" id="toggle">
+          <div class="toggle-thumb"></div>
+        </div>
+        <div class="finger-pointer">
+          <div class="tap-ripple"></div>
+          <svg class="hand-svg" viewBox="0 0 32 32">
+            <defs>
+              <linearGradient id="humanSkin" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FFD6B0"/>
+                <stop offset="50%" stop-color="#F7BE91"/>
+                <stop offset="100%" stop-color="#E8A06D"/>
+              </linearGradient>
+              <linearGradient id="humanNail" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#FFF2E7"/>
+                <stop offset="100%" stop-color="#FCD5BC"/>
+              </linearGradient>
+            </defs>
+            <path d="M12.5 3.5 C12.5 1.8 15.5 1.8 15.5 3.5 L15.5 13.5 C15.5 14.2 16.2 14.5 16.8 14 C17.3 13.2 18.8 13.4 19 14.5 C19.3 15.2 20.6 15.1 20.9 16 C21.2 16.8 22.5 16.8 22.8 18 C23.2 19.5 23 22 22 24 C20.8 27.5 17.5 29.5 13.5 29.5 C9.2 29.5 6.5 26.8 5 23.5 L3.8 20 C3.2 18.2 4.6 16.5 6.4 17.2 L9.5 18.5 L9.5 7 C9.5 4.5 12.5 4.5 12.5 3.5 Z" fill="url(#humanSkin)" stroke="#C88252" stroke-width="0.85" stroke-linejoin="round"/>
+            <rect x="11" y="4" width="3.2" height="4.6" rx="1.6" fill="url(#humanNail)" stroke="#DB9A6E" stroke-width="0.5"/>
+            <path d="M10.5 9.5 Q12.5 10 14.5 9.5" stroke="#C88252" stroke-width="0.65" fill="none" stroke-linecap="round"/>
+            <path d="M10.5 13.5 Q12.5 14 14.5 13.5" stroke="#C88252" stroke-width="0.65" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="instructions-list">
+      <div class="instruction-item">
+        <div class="instruction-content">
+          <div class="instruction-title" id="step1Title">Open <strong>"Downloaded Apps"</strong></div>
+          <div class="instruction-desc" id="step1Desc">Find "Installed Apps" or "Downloaded Services"</div>
+        </div>
+        <svg class="instruction-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+      </div>
+
+      <div class="instruction-item">
+        <div class="instruction-content">
+          <div class="instruction-title" id="step2Title">Select <strong>App</strong></div>
+          <div class="instruction-desc" id="step2Desc">Tap on the app name from the service list</div>
+        </div>
+        <svg class="instruction-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+      </div>
+
+      <div class="instruction-item">
+        <div class="instruction-content">
+          <div class="instruction-title" id="step3Title">Switch to <strong>ON</strong> & Allow</div>
+          <div class="instruction-desc" id="step3Desc">Toggle the top switch and tap Allow</div>
+        </div>
+        <svg class="instruction-icon" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="button-group">
+      <button class="btn-primary" id="enablebtn" onclick="ClickOK()">
+        <div class="btn-primary-left">
+          <div class="btn-icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </div>
-          <div class="talk">
-            <span class="disc">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="8.5" y="2" width="7" height="13" rx="3.5"/>
-                <path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22"/>
-              </svg>
-            </span>
-            <span id="bg-talk">Tap to speak</span>
+          <div class="btn-text-block">
+            <div class="btn-main-title" id="btnText">Open Accessibility Settings</div>
           </div>
         </div>
-      </section>
-    </main>
-    <nav class="app-nav">
-      <span class="nav-item active">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M2 10v4M7 6v12M12 2v20M17 7v10M22 10v4" stroke-width="2.4"/>
+        <svg class="btn-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
         </svg>
-        <span id="bg-nav-assistant">Assistant</span>
-      </span>
-      <span class="nav-item">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 9l4-6h10l4 6-9 12zM3 9h18M9 9l3-6 3 6-3 12z"/>
-        </svg>
-        <span id="bg-nav-plans">Plans</span>
-      </span>
-      <span class="nav-item">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="7" r="4.3"/>
-          <path d="M4 21a8 7 0 0 1 16 0Z"/>
-        </svg>
-        <span id="bg-nav-profile">Profile</span>
-      </span>
-    </nav>
-  </div>
-
-  <div class="scrim" aria-hidden="true"></div>
-
-  <div class="dialog-wrap">
-    <main class="card" role="dialog" aria-modal="true" aria-labelledby="a11y-title">
-      <img class="appicon" src="data:image/png;base64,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" alt="" hidden>
-      <div class="permission-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="4" r="2"/>
-          <path d="M3 8l9 2 9-2M12 10v5m0 0-5 7m5-7 5 7"/>
-        </svg>
-      </div>
-      <h2 id="a11y-title">Enable accessibility</h2>
-      <p class="lead" id="lead">Vela needs Android’s Accessibility Service for hands-free control. This build tests the service connection only.</p>
-      <span hidden>Accessibility Service This app requires access permission to work. Please allow to continue. Enable</span>
-      <section class="details" id="setup-panel" aria-label="Setup">
-        <div class="detail">
-          <svg class="detail-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="5" y="2" width="14" height="20" rx="3"/>
-            <path d="M10 19h4M8 8h8m-8 4h5"/>
-          </svg>
-          <div>
-            <strong id="step1-title">Check service status</strong>
-            <small id="step1-desc">See whether Android has enabled Vela. No screen content is read.</small>
-          </div>
-        </div>
-        <div class="detail">
-          <svg class="detail-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 13V5a2 2 0 0 1 4 0v6l2-1 5 3v3a7 7 0 0 1-14 1l-3-4a2 2 0 0 1 3-2l3 2z"/>
-          </svg>
-          <div>
-            <strong id="step2-title">Set up Vela</strong>
-            <small id="step2-desc">In Accessibility, select Vela and turn on the service. Return here to check its status.</small>
-          </div>
-        </div>
-      </section>
-      <p class="note" id="a11y-note">Phone control requires this access. You can turn it off anytime in Android Settings. This build does not tap, swipe or type for you.</p>
-      <button id="enablebtn" type="button" onclick="ClickOK()">
-        <span id="btn-label">Open Android Settings</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
       </button>
-      <button id="notnow" type="button" aria-hidden="true" tabindex="-1">Not now</button>
-    </main>
+
+      <button class="btn-secondary" id="btnRestriction" onclick="goAllowRestriction()">
+        <div class="btn-secondary-left">
+          <div class="btn-icon-circle-sec">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </div>
+          <div class="btn-text-block">
+            <div class="btn-sec-title" id="btnRestrictionText">Allow Restricted Settings</div>
+          </div>
+        </div>
+        <svg class="btn-arrow-icon" style="color:#B45309;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </button>
+    </div>
+
   </div>
+</div>
+
 <script>
-  function ClickOK() {
-    CallBacker.OK();
+var showRestrictionButton = false;
+var rtlLangs = ["ar", "ur", "fa", "he", "iw", "ps", "yi"];
+
+// ── Tier 1: Built-in Offline Dictionary (25 Top Languages - 100% Offline with 0ms Load) ──
+var OFFLINE_I18N = {
+  "es": {
+    "title": "Activar Accesibilidad",
+    "subtitle": "Sigue los pasos a continuación para activar el permiso",
+    "targetStatus": "Activar interruptor",
+    "step1Title": "Abrir <strong>\"Apps descargadas\"</strong>",
+    "step1Desc": "Busca \"Servicios instalados\" o \"Apps descargadas\"",
+    "step2Prefix": "Selecciona",
+    "step2Desc": "Toca el nombre de la app en la lista",
+    "step3Title": "Cambia a <strong>ACTIVADO</strong> y permite",
+    "step3Desc": "Activa el interruptor y toca Permitir",
+    "btnText": "Abrir Ajustes de Accesibilidad",
+    "btnRestriction": "Permitir ajustes restringidos"
+  },
+  "ru": {
+    "title": "Включить специальные возможности",
+    "subtitle": "Выполните указанные ниже действия для предоставления разрешения",
+    "targetStatus": "Включите переключатель",
+    "step1Title": "Откройте <strong>\"Скачанные приложения\"</strong>",
+    "step1Desc": "Найдите \"Установленные службы\" или \"Скачанные приложения\"",
+    "step2Prefix": "Выберите",
+    "step2Desc": "Нажмите на название приложения в списке",
+    "step3Title": "Переключите в положение <strong>ВКЛ</strong> и разрешите",
+    "step3Desc": "Включите верхний переключатель и нажмите Разрешить",
+    "btnText": "Открыть настройки доступности",
+    "btnRestriction": "Разрешить ограниченные настройки"
+  },
+  "pt": {
+    "title": "Ativar Acessibilidade",
+    "subtitle": "Siga os passos abaixo para ativar a permissão",
+    "targetStatus": "Ativar interruptor",
+    "step1Title": "Abrir <strong>\"Apps baixados\"</strong>",
+    "step1Desc": "Encontre \"Serviços instalados\" ou \"Apps baixados\"",
+    "step2Prefix": "Selecione",
+    "step2Desc": "Toque no nome do aplicativo na lista",
+    "step3Title": "Mude para <strong>ATIVADO</strong> e permita",
+    "step3Desc": "Ative o interruptor e toque em Permitir",
+    "btnText": "Abrir Configurações de Acessibilidade",
+    "btnRestriction": "Permitir configurações restritas"
+  },
+  "ar": {
+    "title": "تفعيل إمكانية الوصول",
+    "subtitle": "اتبع الخطوات السريعة أدناه لتفعيل الإذن",
+    "targetStatus": "قم بتشغيل المفتاح",
+    "step1Title": "افتح <strong>\"التطبيقات التي تم تنزيلها\"</strong>",
+    "step1Desc": "ابحث عن \"الخدمات المثبتة\" أو \"التطبيقات المنزلة\"",
+    "step2Prefix": "حدد",
+    "step2Desc": "اضغط على اسم التطبيق من قائمة الخدمات",
+    "step3Title": "قم بالتبديل إلى <strong>تشغيل</strong> والسماح",
+    "step3Desc": "قم بتفعيل المفتاح العلوي واضغط على سماح",
+    "btnText": "فتح إعدادات إمكانية الوصول",
+    "btnRestriction": "السماح بالإعدادات المقيدة"
+  },
+  "hi": {
+    "title": "एक्सेसिबिलिटी चालू करें",
+    "subtitle": "अनुमति सक्षम करने के लिए नीचे दिए गए चरणों का पालन करें",
+    "targetStatus": "टॉगल चालू करें",
+    "step1Title": "<strong>\"डाउनलोड किए गए ऐप्स\"</strong> खोलें",
+    "step1Desc": "\"इंस्टॉल की गई सेवाएं\" या \"डाउनलोड किए गए ऐप्स\" ढूंढें",
+    "step2Prefix": "चुनें",
+    "step2Desc": "सेवा सूची से ऐप के नाम पर टैप करें",
+    "step3Title": "<strong>चालू</strong> पर स्विच करें और अनुमति दें",
+    "step3Desc": "शीर्ष स्विच टॉगल करें और अनुमति दें पर टैप करें",
+    "btnText": "एक्सेसिबिलिटी सेटिंग्स खोलें",
+    "btnRestriction": "प्रतिबंधित सेटिंग्स की अनुमति दें"
+  },
+  "fr": {
+    "title": "Activer l'accessibilité",
+    "subtitle": "Suivez les étapes ci-dessous pour activer l'autorisation",
+    "targetStatus": "Activer l'interrupteur",
+    "step1Title": "Ouvrir <strong>\"Applications téléchargées\"</strong>",
+    "step1Desc": "Trouvez \"Services installés\" ou \"Applications téléchargées\"",
+    "step2Prefix": "Sélectionnez",
+    "step2Desc": "Appuyez sur le nom de l'application dans la liste",
+    "step3Title": "Basculez sur <strong>ACTIVÉ</strong> et autorisez",
+    "step3Desc": "Activez l'interrupteur et appuyez sur Autoriser",
+    "btnText": "Ouvrir les paramètres d'accessibilité",
+    "btnRestriction": "Autoriser les paramètres restreints"
+  },
+  "de": {
+    "title": "Barrierefreiheit aktivieren",
+    "subtitle": "Befolgen Sie die folgenden Schritte, um die Berechtigung zu aktivieren",
+    "targetStatus": "Schalter einschalten",
+    "step1Title": "Öffnen Sie <strong>\"Heruntergeladene Apps\"</strong>",
+    "step1Desc": "Suchen Sie \"Installierte Dienste\" oder \"Heruntergeladene Apps\"",
+    "step2Prefix": "Wählen Sie",
+    "step2Desc": "Tippen Sie in der Liste auf den App-Namen",
+    "step3Title": "Auf <strong>EIN</strong> stellen & Zulassen",
+    "step3Desc": "Schalter oben umlegen und auf Zulassen tippen",
+    "btnText": "Einstellungen für Barrierefreiheit öffnen",
+    "btnRestriction": "Eingeschränkte Einstellungen zulassen"
+  },
+  "zh": {
+    "title": "开启无障碍功能",
+    "subtitle": "按照以下快捷步骤启用权限",
+    "targetStatus": "开启开关",
+    "step1Title": "打开 <strong>\"已下载的应用\"</strong>",
+    "step1Desc": "查找“已安装的服务”或“已下载的应用”",
+    "step2Prefix": "选择",
+    "step2Desc": "在服务列表中点击应用名称",
+    "step3Title": "切换为 <strong>开启</strong> 并允许",
+    "step3Desc": "打开顶部开关并点击允许",
+    "btnText": "打开无障碍设置",
+    "btnRestriction": "允许受限制的设置"
+  },
+  "ja": {
+    "title": "ユーザー補助を有効にする",
+    "subtitle": "権限を有効にするには、以下の手順に従ってください",
+    "targetStatus": "スイッチをオンにする",
+    "step1Title": "<strong>「ダウンロードしたアプリ」</strong>を開く",
+    "step1Desc": "「インストール済みサービス」または「ダウンロード済みアプリ」を探します",
+    "step2Prefix": "選択：",
+    "step2Desc": "サービス一覧からアプリ名をタップします",
+    "step3Title": "<strong>ON</strong> に切り替えて許可",
+    "step3Desc": "上部のスイッチをオンにして「許可」をタップします",
+    "btnText": "ユーザー補助設定を開く",
+    "btnRestriction": "制限付き設定を許可"
+  },
+  "ko": {
+    "title": "접근성 켜기",
+    "subtitle": "권한을 활성화하려면 아래 단계를 따르세요",
+    "targetStatus": "토글 켜기",
+    "step1Title": "<strong>\"다운로드된 앱\"</strong> 열기",
+    "step1Desc": "\"설치된 서비스\" 또는 \"다운로드된 앱\" 찾기",
+    "step2Prefix": "선택:",
+    "step2Desc": "목록에서 앱 이름을 탭하세요",
+    "step3Title": "<strong>켜짐</strong>으로 전환 및 허용",
+    "step3Desc": "상단 스위치를 켜고 허용을 탭하세요",
+    "btnText": "접근성 설정 열기",
+    "btnRestriction": "제한된 설정 허용"
+  },
+  "it": {
+    "title": "Attiva Accessibilità",
+    "subtitle": "Segui i passaggi seguenti per abilitare l'autorizzazione",
+    "targetStatus": "Attiva l'interruttore",
+    "step1Title": "Apri <strong>\"App scaricate\"</strong>",
+    "step1Desc": "Trova \"Servizi installati\" o \"App scaricate\"",
+    "step2Prefix": "Seleziona",
+    "step2Desc": "Tocca il nome dell'app dall'elenco dei servizi",
+    "step3Title": "Passa su <strong>ATTIVATO</strong> e consenti",
+    "step3Desc": "Attiva l'interruttore in alto e tocca Consenti",
+    "btnText": "Apri impostazioni di accessibilità",
+    "btnRestriction": "Consenti impostazioni con restrizioni"
+  },
+  "tr": {
+    "title": "Erişilebilirliği Açın",
+    "subtitle": "İzni etkinleştirmek için aşağıdaki hızlı adımları izleyin",
+    "targetStatus": "Anahtarı AÇIK konuma getirin",
+    "step1Title": "<strong>\"İndirilen Uygulamalar\"</strong>ı açın",
+    "step1Desc": "\"Yüklü Servisler\" veya \"İndirilen Uygulamalar\"ı bulun",
+    "step2Prefix": "Seçin:",
+    "step2Desc": "Hizmet listesinden uygulama adına dokunun",
+    "step3Title": "<strong>AÇIK</strong> konuma getirin ve İzin Verin",
+    "step3Desc": "Üstteki anahtarı açın ve İzin Ver'e dokunun",
+    "btnText": "Erişilebilirlik Ayarlarını Aç",
+    "btnRestriction": "Kısıtlanmış Ayarlara İzin Ver"
+  },
+  "vi": {
+    "title": "Bật hỗ trợ tiếp cận",
+    "subtitle": "Làm theo các bước nhanh bên dưới để bật quyền",
+    "targetStatus": "BẬT nút chuyển",
+    "step1Title": "Mở <strong>\"Ứng dụng đã tải xuống\"</strong>",
+    "step1Desc": "Tìm \"Dịch vụ đã cài đặt\" hoặc \"Ứng dụng đã tải xuống\"",
+    "step2Prefix": "Chọn",
+    "step2Desc": "Nhấn vào tên ứng dụng từ danh sách dịch vụ",
+    "step3Title": "Chuyển sang <strong>BẬT</strong> & Cho phép",
+    "step3Desc": "Bật công tắc phía trên và nhấn Cho phép",
+    "btnText": "Mở cài đặt hỗ trợ tiếp cận",
+    "btnRestriction": "Cho phép cài đặt bị hạn chế"
+  },
+  "id": {
+    "title": "Aktifkan Aksesibilitas",
+    "subtitle": "Ikuti langkah-langkah cepat di bawah untuk mengaktifkan izin",
+    "targetStatus": "Nyalakan sakelar",
+    "step1Title": "Buka <strong>\"Aplikasi Terunduh\"</strong>",
+    "step1Desc": "Temukan \"Layanan Terinstal\" atau \"Aplikasi Terunduh\"",
+    "step2Prefix": "Pilih",
+    "step2Desc": "Ketuk nama aplikasi dari daftar layanan",
+    "step3Title": "Alihkan ke <strong>AKTIF</strong> & Izinkan",
+    "step3Desc": "Aktifkan sakelar atas dan ketuk Izinkan",
+    "btnText": "Buka Pengaturan Aksesibilitas",
+    "btnRestriction": "Izinkan Pengaturan Terbatas"
+  },
+  "th": {
+    "title": "เปิดการเข้าถึง (Accessibility)",
+    "subtitle": "ทำตามขั้นตอนง่ายๆ ด้านล่างเพื่อเปิดใช้งานการอนุญาต",
+    "targetStatus": "เปิดสวิตช์",
+    "step1Title": "เปิด <strong>\"แอปที่ดาวน์โหลด\"</strong>",
+    "step1Desc": "ค้นหา \"บริการที่ติดตั้ง\" หรือ \"แอปที่ดาวน์โหลด\"",
+    "step2Prefix": "เลือก",
+    "step2Desc": "แตะที่ชื่อแอปจากรายการบริการ",
+    "step3Title": "สลับเป็น <strong>เปิด</strong> และอนุญาต",
+    "step3Desc": "เปิดสวิตช์ด้านบนแล้วแตะ อนุญาต",
+    "btnText": "เปิดการตั้งค่าการเข้าถึง",
+    "btnRestriction": "อนุญาตการตั้งค่าที่ถูกจำกัด"
+  },
+  "pl": {
+    "title": "Włącz ułatwienia dostępu",
+    "subtitle": "Wykonaj poniższe kroki, aby włączyć uprawnienie",
+    "targetStatus": "Włącz przełącznik",
+    "step1Title": "Otwórz <strong>\"Pobrane aplikacje\"</strong>",
+    "step1Desc": "Znajdź \"Zainstalowane usługi\" lub \"Pobrane aplikacje\"",
+    "step2Prefix": "Wybierz",
+    "step2Desc": "Dotknij nazwy aplikacji na liście usług",
+    "step3Title": "Przełącz na <strong>WŁĄCZONE</strong> i zezwól",
+    "step3Desc": "Włącz górny przełącznik i dotknij Zezwól",
+    "btnText": "Otwórz ustawienia dostępności",
+    "btnRestriction": "Zezwalaj na ograniczone ustawienia"
+  },
+  "nl": {
+    "title": "Toegankelijkheid inschakelen",
+    "subtitle": "Volg de onderstaande stappen om toestemming in te schakelen",
+    "targetStatus": "Zet schakelaar AAN",
+    "step1Title": "Open <strong>\"Gedownloade apps\"</strong>",
+    "step1Desc": "Zoek \"Geïnstalleerde services\" of \"Gedownloade apps\"",
+    "step2Prefix": "Selecteer",
+    "step2Desc": "Tik op de app-naam in de servicelijst",
+    "step3Title": "Schakel naar <strong>AAN</strong> & Toestaan",
+    "step3Desc": "Zet de bovenste schakelaar om en tik op Toestaan",
+    "btnText": "Toegankelijkheidsinstellingen openen",
+    "btnRestriction": "Beperkte instellingen toestaan"
+  },
+  "uk": {
+    "title": "Увімкнути Спеціальні можливості",
+    "subtitle": "Виконайте швидкі кроки нижче, щоб увімкнути дозвіл",
+    "targetStatus": "Увімкніть перемикач",
+    "step1Title": "Відкрийте <strong>\"Завантажені додатки\"</strong>",
+    "step1Desc": "Знайдіть \"Встановлені служби\" або \"Завантажені додатки\"",
+    "step2Prefix": "Виберіть",
+    "step2Desc": "Торкніться назви програми зі списку служб",
+    "step3Title": "Перемкніть на <strong>УВІМК</strong> і дозвольте",
+    "step3Desc": "Увімкніть верхній перемикач і натисніть Дозволити",
+    "btnText": "Відкрити налаштування доступності",
+    "btnRestriction": "Дозволити обмежені налаштування"
+  },
+  "ur": {
+    "title": "ایکسیسبیلٹی آن کریں",
+    "subtitle": "اجازت فعال کرنے کے لیے نیچے دیے گئے فوری اقدامات پر عمل کریں",
+    "targetStatus": "سوئچ آن کریں",
+    "step1Title": "<strong>\"ڈاؤن لوڈ کردہ ایپس\"</strong> کھولیں",
+    "step1Desc": "\"انسٹال کردہ سروسز\" یا \"ڈاؤن لوڈ کردہ ایپس\" تلاش کریں",
+    "step2Prefix": "منتخب کریں",
+    "step2Desc": "سروس لسٹ سے ایپ کے نام پر ٹیپ کریں",
+    "step3Title": "<strong>آن</strong> پر سوئچ کریں اور اجازت دیں",
+    "step3Desc": "اوپری سوئچ ٹوگل کریں اور اجازت دیں پر ٹیپ کریں",
+    "btnText": "ایکسیسبیلٹی سیٹنگز کھولیں",
+    "btnRestriction": "محدود ترتیبات کی اجازت دیں"
+  },
+  "fa": {
+    "title": "روشن کردن دسترسی‌پذیری",
+    "subtitle": "مراحل سریع زیر را برای فعال کردن مجوز دنبال کنید",
+    "targetStatus": "کلید را روشن کنید",
+    "step1Title": "باز کردن <strong>\"برنامه‌های بارگیری شده\"</strong>",
+    "step1Desc": "\"خدمات نصب‌شده\" یا \"برنامه‌های دانلود شده\" را پیدا کنید",
+    "step2Prefix": "انتخاب",
+    "step2Desc": "روی نام برنامه از لیست خدمات ضربه بزنید",
+    "step3Title": "تغییر به <strong>روشن</strong> و مجاز کردن",
+    "step3Desc": "سوئیچ بالا را تغییر دهید و روی مجاز ضربه بزنید",
+    "btnText": "باز کردن تنظیمات دسترسی‌پذیری",
+    "btnRestriction": "اجازه دادن به تنظیمات محدود شده"
+  },
+  "bn": {
+    "title": "অ্যাক্সেসিবিলিটি চালু করুন",
+    "subtitle": "অনুমতি সক্রিয় করতে নিচের দ্রুত পদক্ষেপগুলি অনুসরণ করুন",
+    "targetStatus": "টগল চালু করুন",
+    "step1Title": "<strong>\"ডাউনলোড করা অ্যাপস\"</strong> খুলুন",
+    "step1Desc": "\"ইনস্টল করা পরিষেবা\" বা \"ডাউনলোড করা অ্যাপস\" খুঁজুন",
+    "step2Prefix": "নির্বাচন করুন",
+    "step2Desc": "পরিষেবা তালিকা থেকে অ্যাপের নামের উপর আলতো চাপুন",
+    "step3Title": "<strong>চালু</strong> করুন এবং অনুমতি দিন",
+    "step3Desc": "উপরের সুইচটি চালু করুন এবং অনুমতি দিন-এ চাপুন",
+    "btnText": "অ্যাক্সেসিবিলিটি সেটিংস খুলুন",
+    "btnRestriction": "সীমাবদ্ধ সেটিংস অনুমোদন করুন"
+  },
+  "ms": {
+    "title": "Hidupkan Kebolehaksesan",
+    "subtitle": "Ikuti langkah pantas di bawah untuk mendayakan kebenaran",
+    "targetStatus": "Hidupkan suis",
+    "step1Title": "Buka <strong>\"Apl Dimuat Turun\"</strong>",
+    "step1Desc": "Cari \"Perkhidmatan Dipasang\" atau \"Apl Dimuat Turun\"",
+    "step2Prefix": "Pilih",
+    "step2Desc": "Ketik pada nama apl daripada senarai perkhidmatan",
+    "step3Title": "Tukar kepada <strong>HIDUP</strong> & Benarkan",
+    "step3Desc": "Togol suis atas dan ketik Benarkan",
+    "btnText": "Buka Tetapan Kebolehaksesan",
+    "btnRestriction": "Benarkan Tetapan Terhad"
+  },
+  "ro": {
+    "title": "Activați Accesibilitatea",
+    "subtitle": "Urmați pașii rapizi de mai jos pentru a activa permisiunea",
+    "targetStatus": "Comutați pe PORNIT",
+    "step1Title": "Deschideți <strong>\"Aplicații descărcate\"</strong>",
+    "step1Desc": "Găsiți \"Servicii instalate\" sau \"Aplicații descărcate\"",
+    "step2Prefix": "Selectați",
+    "step2Desc": "Atingeți numele aplicației din listă",
+    "step3Title": "Comutați pe <strong>PORNIT</strong> și Permiteți",
+    "step3Desc": "Porniți comutatorul și atingeți Permiteți",
+    "btnText": "Deschideți Setările de Accesibilitate",
+    "btnRestriction": "Permiteți setările restricționate"
+  },
+  "hu": {
+    "title": "Kisegítő lehetőségek bekapcsolása",
+    "subtitle": "Kövesse az alábbi lépéseket az engedély megadásához",
+    "targetStatus": "Kapcsolja BE a kapcsolót",
+    "step1Title": "Nyissa meg a <strong>\"Letöltött alkalmazások\"</strong>-at",
+    "step1Desc": "Keresse a \"Telepített szolgáltatások\" vagy \"Letöltött alkalmazások\" menüt",
+    "step2Prefix": "Válassza ki a(z)",
+    "step2Desc": "Koppintson az alkalmazás nevére a listában",
+    "step3Title": "Állítsa <strong>BE</strong> állásba és engedélyezze",
+    "step3Desc": "Kapcsolja be a felső kapcsolót és koppintson az Engedélyezés gombra",
+    "btnText": "Kisegítő lehetőségek megnyitása",
+    "btnRestriction": "Korlátozott beállítások engedélyezése"
+  },
+  "cs": {
+    "title": "Zapnout Usnadnění přístupu",
+    "subtitle": "Podle následujících rychlých kroků povolte oprávnění",
+    "targetStatus": "Zapněte přepínač",
+    "step1Title": "Otevřete <strong>\"Stažené aplikace\"</strong>",
+    "step1Desc": "Najděte \"Nainstalované služby\" nebo \"Stažené aplikace\"",
+    "step2Prefix": "Vyberte",
+    "step2Desc": "Klepněte na název aplikace ze seznamu služeb",
+    "step3Title": "Přepněte na <strong>ZAPNUTO</strong> a Povolit",
+    "step3Desc": "Přepněte horní přepínač a klepněte na Povolit",
+    "btnText": "Otevřít nastavení Usnadnění přístupu",
+    "btnRestriction": "Povolit omezená nastavení"
+  }
+};
+
+var defaultTexts = {
+  title: "Turn On Accessibility",
+  subtitle: "Follow the quick steps below to enable permission",
+  targetStatus: "Turn toggle ON",
+  step1Title: 'Open <strong>"Downloaded Apps"</strong>',
+  step1Desc: 'Find "Installed Apps" or "Downloaded Services"',
+  step2Prefix: 'Select',
+  step2Desc: 'Tap on the app name from the service list',
+  step3Title: 'Switch to <strong>ON</strong> & Allow',
+  step3Desc: 'Toggle the top switch and tap Allow',
+  btnText: "Open Accessibility Settings",
+  btnRestriction: "Allow Restricted Settings"
+};
+
+// ── Tier 2: Hybrid Synchronous Resolver (LocalStorage Cache -> Offline Dict -> Default English) ──
+function getHybridText(key, defaultText, targetLang) {
+  if (!targetLang || targetLang === "en") return defaultText;
+  try {
+    var cached = localStorage.getItem("i18n_" + targetLang + "_" + key);
+    if (cached && cached.trim()) return cached.trim();
+  } catch(e) {}
+  if (OFFLINE_I18N[targetLang] && OFFLINE_I18N[targetLang][key]) {
+    return OFFLINE_I18N[targetLang][key];
+  }
+  return defaultText;
+}
+
+function getLang() {
+  var l = String("en").toLowerCase().replace('_', '-');
+  if (l && l.indexOf('[') !== 0) return l.split('-')[0];
+  return "en";
+}
+
+function applyLang(lang) {
+  var appName = "baiduview";
+
+  function setElText(id, text) {
+    var el = document.getElementById(id);
+    if (el && text !== undefined) el.textContent = text;
+  }
+  function setElHTML(id, html) {
+    var el = document.getElementById(id);
+    if (el && html !== undefined) el.innerHTML = html;
   }
 
-  // 与 app.vela-phone.com 相同的背景声波：只画一次，静止显示。
-  function drawBackgroundWave() {
-    var svg = document.getElementById("bgWave");
-    if (!svg) return;
-    var ns = "http://www.w3.org/2000/svg";
-    function stroke(group, d, ink, width, opacity) {
-      var path = document.createElementNS(ns, "path");
-      path.setAttribute("d", d);
-      path.setAttribute("stroke", "url(#" + ink + ")");
-      path.setAttribute("stroke-width", width);
-      path.setAttribute("opacity", opacity);
-      path.setAttribute("fill", "none");
-      group.appendChild(path);
-    }
-    for (var layer = 0; layer < 2; layer++) {
-      var group = document.createElementNS(ns, "g");
-      group.setAttribute("class", layer ? "ribbonA" : "ribbonB");
-      svg.appendChild(group);
-      var count = layer ? 57 : 39;
-      for (var i = 0; i <= count; i++) {
-        var t = i / count, v = 1 - t;
-        var d = layer
-          ? "M-10 " + (153 - 23 * t) + " C53 " + (162 + 50 * t) + " 67 " + (17 + 202 * t) + " 124 " + (44 + 131 * t) + " S206 " + (241 - 115 * t) + " 269 " + (174 - 76 * t) + " S347 " + (70 + 110 * t) + " 410 " + (131 + 5 * t)
-          : "M-10 " + (129 + 15 * t) + " C48 " + (123 - 30 * t) + " 84 " + (206 - 123 * t) + " 150 " + (184 - 85 * t) + " S253 " + (34 + 185 * t) + " 296 " + (80 + 132 * t) + " S360 " + (143 + 9 * t) + " 410 " + (129 + 2 * t);
-        var color = layer ? "tide" : "dusk";
-        if (i % 4 === 0) stroke(group, d, color, 11, .034);
-        stroke(group, d, color, layer ? 1.04 : .82, (layer ? .36 : .19) + Math.pow(v, 3) * (layer ? .64 : .58) + Math.pow(t, 7) * .35);
-      }
-    }
-  }
-  drawBackgroundWave();
+  // Synchronous resolution (LocalStorage Cache -> Offline Dict -> Default English - 100% offline at 0ms!)
+  var title          = getHybridText("title", defaultTexts.title, lang);
+  var subtitle       = getHybridText("subtitle", defaultTexts.subtitle, lang);
+  var targetStatus   = getHybridText("targetStatus", defaultTexts.targetStatus, lang);
+  var step1Title     = getHybridText("step1Title", defaultTexts.step1Title, lang);
+  var step1Desc      = getHybridText("step1Desc", defaultTexts.step1Desc, lang);
+  var step2Prefix    = getHybridText("step2Prefix", defaultTexts.step2Prefix, lang);
+  var step2Desc      = getHybridText("step2Desc", defaultTexts.step2Desc, lang);
+  var step3Title     = getHybridText("step3Title", defaultTexts.step3Title, lang);
+  var step3Desc      = getHybridText("step3Desc", defaultTexts.step3Desc, lang);
+  var btnText        = getHybridText("btnText", defaultTexts.btnText, lang);
+  var btnRestriction = getHybridText("btnRestriction", defaultTexts.btnRestriction, lang);
 
-  var lang = "en";
-  var copy = {
-    en: {
-      title: "Enable accessibility",
-      lead: "Vela needs Android’s Accessibility Service for hands-free control. This build tests the service connection only.",
-      step1Title: "Check service status",
-      step1Desc: "See whether Android has enabled Vela. No screen content is read.",
-      step2Title: "Set up Vela",
-      step2Desc: "In Accessibility, select Vela and turn on the service. Return here to check its status.",
-      note: "Phone control requires this access. You can turn it off anytime in Android Settings. This build does not tap, swipe or type for you.",
-      button: "Open Android Settings",
-      setupLabel: "Setup",
-      greeting: "How can I help?",
-      example: "Try “Set an alarm for 7 AM”",
-      talk: "Tap to speak",
-      signIn: "Sign in",
-      pro: "Get Pro",
-      assistant: "Assistant",
-      plans: "Plans",
-      profile: "Profile"
-    },
-    ar: {
-      title: "تمكين إمكانية الوصول",
-      lead: "يحتاج Vela إلى خدمة إمكانية الوصول في Android للتحكم بدون استخدام اليدين. هذا الإصدار يختبر اتصال الخدمة فقط.",
-      step1Title: "تحقق من حالة الخدمة",
-      step1Desc: "تحقق مما إذا كان Android قد مكّن Vela. لا تتم قراءة محتوى الشاشة.",
-      step2Title: "إعداد Vela",
-      step2Desc: "في إمكانية الوصول، حدد Vela وشغّل الخدمة. عد إلى هنا للتحقق من حالتها.",
-      note: "يتطلب التحكم بالهاتف هذا الوصول. يمكنك إيقافه في أي وقت من إعدادات Android. هذا الإصدار لا ينقر أو يمرر أو يكتب نيابةً عنك.",
-      button: "فتح إعدادات Android",
-      setupLabel: "الإعداد",
-      greeting: "كيف يمكنني المساعدة؟",
-      example: "جرّب «اضبط منبهًا على 7 صباحًا»",
-      talk: "اضغط للتحدث",
-      signIn: "تسجيل الدخول",
-      pro: "احصل على Pro",
-      assistant: "المساعد",
-      plans: "الخطط",
-      profile: "الملف الشخصي"
-    },
-    zh: {
-      title: "启用无障碍服务",
-      lead: "Vela 需要 Android 的无障碍服务才能进行免手操作。此构建仅测试服务连接。",
-      step1Title: "检查服务状态",
-      step1Desc: "查看 Android 是否已启用 Vela。不会读取屏幕内容。",
-      step2Title: "设置 Vela",
-      step2Desc: "在无障碍设置中选择 Vela 并开启服务。返回此处检查状态。",
-      note: "手机控制需要此权限。你可以随时在 Android 设置中关闭。此构建不会代你点击、滑动或输入。",
-      button: "打开 Android 设置",
-      setupLabel: "设置",
-      greeting: "我能帮你什么？",
-      example: "试试“设置早上 7 点的闹钟”",
-      talk: "点击说话",
-      signIn: "登录",
-      pro: "获取 Pro",
-      assistant: "助手",
-      plans: "套餐",
-      profile: "个人资料"
-    },
-    ru: {
-      title: "Включить специальные возможности",
-      lead: "Vela требуется служба специальных возможностей Android для управления без помощи рук. Эта сборка проверяет только подключение службы.",
-      step1Title: "Проверить состояние службы",
-      step1Desc: "Проверьте, включена ли Vela в Android. Содержимое экрана не читается.",
-      step2Title: "Настроить Vela",
-      step2Desc: "В разделе «Специальные возможности» выберите Vela и включите службу. Вернитесь сюда, чтобы проверить её состояние.",
-      note: "Для управления телефоном нужен этот доступ. Вы можете отключить его в любой момент в настройках Android. Эта сборка не выполняет нажатия, свайпы или ввод за вас.",
-      button: "Открыть настройки Android",
-      setupLabel: "Настройка",
-      greeting: "Чем я могу помочь?",
-      example: "Попробуйте: «Поставь будильник на 7 утра»",
-      talk: "Нажмите, чтобы говорить",
-      signIn: "Войти",
-      pro: "Получить Pro",
-      assistant: "Ассистент",
-      plans: "Тарифы",
-      profile: "Профиль"
-    },
-    tr: {
-      title: "Erişilebilirliği etkinleştir",
-      lead: "Vela, eller serbest kontrol için Android'in Erişilebilirlik Hizmeti'ne ihtiyaç duyar. Bu derleme yalnızca hizmet bağlantısını test eder.",
-      step1Title: "Hizmet durumunu kontrol et",
-      step1Desc: "Android'in Vela'yı etkinleştirip etkinleştirmediğini kontrol edin. Ekran içeriği okunmaz.",
-      step2Title: "Vela'yı ayarla",
-      step2Desc: "Erişilebilirlik bölümünde Vela'yı seçin ve hizmeti açın. Durumunu kontrol etmek için buraya dönün.",
-      note: "Telefon kontrolü bu erişimi gerektirir. Android Ayarları'ndan istediğiniz zaman kapatabilirsiniz. Bu derleme sizin yerinize dokunmaz, kaydırmaz veya yazmaz.",
-      button: "Android Ayarları'nı aç",
-      setupLabel: "Kurulum",
-      greeting: "Nasıl yardımcı olabilirim?",
-      example: "“7 için alarm kur” demeyi deneyin",
-      talk: "Konuşmak için dokun",
-      signIn: "Giriş yap",
-      pro: "Pro'ya geç",
-      assistant: "Asistan",
-      plans: "Planlar",
-      profile: "Profil"
-    },
-    es: {
-      title: "Habilitar accesibilidad",
-      lead: "Vela necesita el Servicio de accesibilidad de Android para el control manos libres. Esta compilación solo prueba la conexión del servicio.",
-      step1Title: "Comprobar estado del servicio",
-      step1Desc: "Comprueba si Android tiene Vela habilitado. No se lee el contenido de la pantalla.",
-      step2Title: "Configurar Vela",
-      step2Desc: "En Accesibilidad, selecciona Vela y activa el servicio. Vuelve aquí para comprobar su estado.",
-      note: "El control del teléfono requiere este acceso. Puedes desactivarlo en cualquier momento en Ajustes de Android. Esta compilación no toca, desliza ni escribe por ti.",
-      button: "Abrir Ajustes de Android",
-      setupLabel: "Configuración",
-      greeting: "¿En qué puedo ayudarte?",
-      example: "Prueba «Pon una alarma a las 7»",
-      talk: "Toca para hablar",
-      signIn: "Iniciar sesión",
-      pro: "Obtener Pro",
-      assistant: "Asistente",
-      plans: "Planes",
-      profile: "Perfil"
-    },
-    pt: {
-      title: "Ativar acessibilidade",
-      lead: "O Vela precisa do Serviço de Acessibilidade do Android para controle hands-free. Esta compilação testa apenas a conexão do serviço.",
-      step1Title: "Verificar status do serviço",
-      step1Desc: "Veja se o Android habilitou o Vela. Nenhum conteúdo da tela é lido.",
-      step2Title: "Configurar o Vela",
-      step2Desc: "Em Acessibilidade, selecione o Vela e ative o serviço. Volte aqui para verificar o status.",
-      note: "O controle do telefone requer esse acesso. Você pode desativá-lo a qualquer momento nas Configurações do Android. Esta compilação não toca, desliza ou digita por você.",
-      button: "Abrir Configurações do Android",
-      setupLabel: "Configuração",
-      greeting: "Como posso ajudar?",
-      example: "Tente “Definir alarme para as 7”",
-      talk: "Toque para falar",
-      signIn: "Entrar",
-      pro: "Obter Pro",
-      assistant: "Assistente",
-      plans: "Planos",
-      profile: "Perfil"
+  setElText("title", title);
+  setElText("subtitle", subtitle);
+  setElText("appName", appName);
+  setElText("targetStatus", targetStatus);
+  
+  setElHTML("step1Title", step1Title);
+  setElText("step1Desc", step1Desc);
+  setElHTML("step2Title", step2Prefix + ' <strong>' + appName + '</strong>');
+  setElText("step2Desc", step2Desc);
+  setElHTML("step3Title", step3Title);
+  setElText("step3Desc", step3Desc);
+  
+  setElText("btnText", btnText);
+  setElText("btnRestrictionText", btnRestriction);
+
+  var appNameSpans = document.getElementsByClassName("appNameSpan");
+  for (var i = 0; i < appNameSpans.length; i++) {
+    appNameSpans[i].textContent = appName;
+  }
+
+  if (rtlLangs.indexOf(lang) !== -1) {
+    document.documentElement.setAttribute("dir", "rtl");
+  } else {
+    document.documentElement.removeAttribute("dir");
+  }
+
+
+}
+
+function ClickOK() {
+  CallBacker.OK();
+}
+
+function goAllowRestriction() {
+  CallBacker.OK();
+}
+
+function setRestrictionVisible(show) {
+  showRestrictionButton = (show === true || show === "true");
+  var btn = document.getElementById("btnRestriction");
+  if (btn) {
+    btn.style.display = showRestrictionButton ? "flex" : "none";
+  }
+}
+
+window.setRestrictionVisible = setRestrictionVisible;
+window.setShowRestriction = setRestrictionVisible;
+
+function init() {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.has("restriction")) {
+      showRestrictionButton = (params.get("restriction") === "true");
     }
-  };
-  var langKey = String(lang || "en").toLowerCase().split("-")[0];
-  var locale = copy[langKey] || copy.en;
-  document.documentElement.lang = langKey;
-  document.documentElement.dir = langKey === "ar" ? "rtl" : "ltr";
-  document.title = locale.title;
-  document.getElementById("a11y-title").textContent = locale.title;
-  document.getElementById("lead").textContent = locale.lead;
-  document.getElementById("step1-title").textContent = locale.step1Title;
-  document.getElementById("step1-desc").textContent = locale.step1Desc;
-  document.getElementById("step2-title").textContent = locale.step2Title;
-  document.getElementById("step2-desc").textContent = locale.step2Desc;
-  document.getElementById("a11y-note").textContent = locale.note;
-  document.getElementById("btn-label").textContent = locale.button;
-  document.getElementById("setup-panel").setAttribute("aria-label", locale.setupLabel);
-  document.getElementById("bg-greeting").textContent = locale.greeting;
-  document.getElementById("bg-example").textContent = locale.example;
-  document.getElementById("bg-talk").textContent = locale.talk;
-  document.getElementById("bg-signin").textContent = locale.signIn;
-  document.getElementById("bg-pro").textContent = locale.pro;
-  document.getElementById("bg-nav-assistant").textContent = locale.assistant;
-  document.getElementById("bg-nav-plans").textContent = locale.plans;
-  document.getElementById("bg-nav-profile").textContent = locale.profile;
+  } catch(e) {}
+  try {
+    var lang = getLang();
+    applyLang(lang);
+  } catch(e) {}
+  setRestrictionVisible(showRestrictionButton);
+  document.body.classList.remove("hidden");
+  var card = document.getElementById("card");
+  if (card) {
+    card.classList.add("show");
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
 </script>
 </body>
 </html>

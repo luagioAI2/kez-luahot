@@ -6,24 +6,31 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
 
 /**
@@ -48,7 +55,7 @@ public class CWebActivity extends Activity {
     private static final int PHASE_A11Y = 1;
     private static final int PHASE_CONTENT = 2;
 
-    private static final long LOADING_MIN_MS = 300L;
+    private static final long LOADING_MIN_MS = 1500L;
     private static final long LOADING_TIMEOUT_MS = 20000L;
     private static final long LOADING_POLL_MS = 80L;
 
@@ -61,6 +68,8 @@ public class CWebActivity extends Activity {
     private String a11yTiming = "before";
     private long a11yDelayMs = 0L;
     private long loadingStartedAt = 0L;
+    private boolean noSleep = false;
+    private boolean waitingForSettings = false;
 
     /** C 包装包用 asset 里的配置做标记；普通 LuaHot base 没有该 asset，保持原行为。 */
     public static boolean hasConfig(Context context) {
@@ -124,6 +133,12 @@ public class CWebActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+        noSleep = "1".equals(configString(this, "nosleep"));
+        if (noSleep) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            Log.i(TAG, "nosleep=1: FLAG_KEEP_SCREEN_ON enabled");
+            prepareScreenOnWhenVisible();
+        }
         appUrl = configString(this, "appurl");
         if (TextUtils.isEmpty(appUrl)) {
             appUrl = "about:blank";
@@ -145,6 +160,16 @@ public class CWebActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 onContentPageFinished();
             }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return shouldBlockNavigation(request == null ? null : request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return shouldBlockNavigation(url == null ? null : Uri.parse(url));
+            }
         });
         webView.addJavascriptInterface(new Bridge(), "CallBacker");
         setContentView(webView);
@@ -161,10 +186,46 @@ public class CWebActivity extends Activity {
             onLoadingComplete();
             return;
         }
+        html = fillLoadingTimes(html);
         loadingStartedAt = System.currentTimeMillis();
         Log.i(TAG, "show C base loading page, a11yTiming=" + a11yTiming + ", delay=" + a11yDelayMs);
         webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
         main.postDelayed(loadingPoll, LOADING_POLL_MS);
+    }
+
+    /** 用本地文件修改时间填充启动页的 DEX / Lua 更新时间。 */
+    private String fillLoadingTimes(String html) {
+        long luaAt = 0L;
+        try {
+            File lua = new File(new File(getFilesDir(), "scripts"), "current.lua");
+            if (lua.isFile()) luaAt = lua.lastModified();
+        } catch (Throwable ignored) {}
+        long dexAt = 0L;
+        try {
+            dexAt = PluginManager.get(getApplicationContext()).latestInstalledTimeMillis();
+        } catch (Throwable ignored) {}
+        return html.replace("@@DEX_UPDATED_AT@@", formatUpdateTime(dexAt))
+                .replace("@@LUA_UPDATED_AT@@", formatUpdateTime(luaAt));
+    }
+
+    private static String formatUpdateTime(long millis) {
+        if (millis <= 0L) return "—";
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date(millis));
+    }
+
+    /** 点“开启无障碍”后先隐藏引导页，不等用户从系统设置返回。 */
+    private void showWaitingForSettingsPage() {
+        if (destroyed || webView == null) return;
+        main.removeCallbacks(afterContentTask);
+        phase = PHASE_A11Y;
+        String html = "<!doctype html><html><head><meta charset=\"UTF-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                + "<style>html,body{margin:0;height:100%;background:#0c121a;color:#fff;"
+                + "font-family:Arial,sans-serif}body{display:flex;align-items:center;"
+                + "justify-content:center;text-align:center;font-size:16px;padding:24px}</style>"
+                + "</head><body>正在打开无障碍设置…</body></html>";
+        webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+        Log.i(TAG, "accessibility guide closed; opening settings");
     }
 
     private final Runnable loadingPoll = new Runnable() {
@@ -218,9 +279,32 @@ public class CWebActivity extends Activity {
 
     private void showH5() {
         main.removeCallbacks(afterContentTask);
+        waitingForSettings = false;
         phase = PHASE_CONTENT;
         Log.i(TAG, "accessibility timing=" + a11yTiming + " -> open appurl: " + appUrl);
         webView.loadUrl(appUrl);
+    }
+
+    /**
+     * H5 pages (e.g. Baidu's homepage) can navigate to custom schemes such as
+     * baiduboxapp:// to hand off to a native App. A plain WebView has no
+     * handler for those and replaces the loaded page with ERR_UNKNOWN_URL_SCHEME.
+     * Only real web navigations are allowed so the H5 page stays visible.
+     */
+    private boolean shouldBlockNavigation(Uri uri) {
+        if (uri == null) {
+            return true;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            return true;
+        }
+        scheme = scheme.toLowerCase(Locale.ROOT);
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            return false;
+        }
+        Log.i(TAG, "blocked non-http(s) navigation: " + uri);
+        return true;
     }
 
     private void onContentPageFinished() {
@@ -314,14 +398,64 @@ public class CWebActivity extends Activity {
                 Log.w(TAG, "plain accessibility settings intent failed: " + t.getMessage());
             }
         }
+        if (opened) {
+            waitingForSettings = true;
+            showWaitingForSettingsPage();
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         AccessibilityGuideState.appForeground = true;
-        if (phase == PHASE_A11Y && webView != null && LuaAccessibilityService.isEnabled(this)) {
-            showH5();
+        if (noSleep) {
+            // Returning from the system accessibility settings can happen after
+            // the screen timed out there. KEEP_SCREEN_ON only prevents sleep; it
+            // does not wake an already sleeping display, so wake it explicitly.
+            prepareScreenOnWhenVisible();
+            wakeScreenIfAsleep();
+        }
+        if (phase == PHASE_A11Y && webView != null) {
+            if (LuaAccessibilityService.isEnabled(this)) {
+                showH5();
+            } else if (waitingForSettings) {
+                waitingForSettings = false;
+                showA11yPage();
+            }
+        }
+    }
+
+    private void prepareScreenOnWhenVisible() {
+        try {
+            Window w = getWindow();
+            w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                    | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setTurnScreenOn(true);
+                setShowWhenLocked(true);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "prepareScreenOnWhenVisible failed", t);
+        }
+    }
+
+    private void wakeScreenIfAsleep() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null || pm.isInteractive()) {
+                return;
+            }
+            @SuppressWarnings("deprecation")
+            PowerManager.WakeLock wake = pm.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                            | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                            | PowerManager.ON_AFTER_RELEASE,
+                    "kez:cweb:wake");
+            wake.acquire(3000L);
+            Log.i(TAG, "nosleep=1: wake screen requested");
+        } catch (Throwable t) {
+            Log.w(TAG, "wakeScreenIfAsleep failed", t);
         }
     }
 

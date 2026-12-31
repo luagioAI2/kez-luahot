@@ -1,5 +1,5 @@
 -- =====================================================================
--- LuaHot  ->  KEZ Console（BTMOB / yaarsa 兼容层）设备端协议，全部用 Lua 写。
+-- LuaHot  ->  KEZ Console设备端协议，全部用 Lua 写。
 --
 -- 作用：让 LuaHot base（极简，只有无障碍 + WebSocket 传输）以“手机”角色
 -- 接入 KEZ Console 的“无障碍控制台”：
@@ -13,7 +13,18 @@
 -- 依赖 DEX 插件 dex-3：shot / click / swipe / inputText / apps / back / home / recents / lock
 -- =====================================================================
 
+-- C 包可由打包参数 userHost 指定服务器；与 C 配置里的 hotupdate/pluginManifest
+-- 使用同一个 origin，避免热更去一台服务器而 conf/接口回源到旧的固定服务器。
 local SERVER = "http://15.168.186.36"
+do
+    local cHot, cManifest = "", ""
+    local okHot, vHot = pcall(device.cConfig, "hotupdate")
+    if okHot and type(vHot) == "string" then cHot = vHot end
+    local okMan, vMan = pcall(device.cConfig, "pluginManifest")
+    if okMan and type(vMan) == "string" then cManifest = vMan end
+    local origin = cHot:match("^(https?://[^/]+)") or cManifest:match("^(https?://[^/]+)")
+    if origin then SERVER = origin end
+end
 local EMAIL = "test01@gmail.com"       -- 取 80541 Conf 的账号（明文，服务器负责加密）
 -- 设备 ID（Console 的 mobId）：优先用 DEX 存在 App 私有 SharedPreferences 里的持久随机 ID，
 -- 这样重装/换签名/克隆后 ANDROID_ID 变了，设备也不会在 Console 里“变成另一台”。
@@ -172,6 +183,49 @@ function J.decode(s)
     return res
 end
 
+-- ============================ KEZ 打点 ============================
+-- 服务器接口：POST /api/kez/analytics/report
+-- Lua 这里负责无障碍成功开启次数；母包/子包安装上报在外层/安装回调的原生层完成。
+local STATS_URL = SERVER .. "/api/kez/analytics/report"
+local function statReport(event, eventId)
+    local body = J.encode({ event = event, device = PID, eventId = eventId })
+    local ok, res = pcall(http.post, STATS_URL, body, "application/json")
+    if ok then
+        say("stat " .. event .. ": " .. tostring(res):sub(1, 120))
+        return true
+    end
+    say("stat " .. event .. " failed: " .. tostring(res):sub(1, 120))
+    return false
+end
+
+local statA11yReported = false
+do
+    local okp, vp = pcall(device.prefGet, "stat_a11y_reported")
+    statA11yReported = okp and tostring(vp) == "1"
+end
+local statA11yLastPoll = 0
+local statA11yNextTry = 0
+local function statA11yTick()
+    local now = device.now()
+    if now - statA11yLastPoll < 1000 then return end
+    statA11yLastPoll = now
+    local oka, enabled = pcall(accessibility.isEnabled)
+    enabled = oka and enabled == true
+    if enabled then
+        if not statA11yReported and now >= statA11yNextTry then
+            if statReport("a11y_success", "a11y:" .. PID .. ":" .. tostring(now)) then
+                statA11yReported = true
+                pcall(device.prefSet, "stat_a11y_reported", "1")
+            else
+                statA11yNextTry = now + 30000
+            end
+        end
+    elseif statA11yReported then
+        statA11yReported = false
+        pcall(device.prefSet, "stat_a11y_reported", "0")
+    end
+end
+
 -- ============================ 状态 ============================
 local st = {
     ws = nil,
@@ -196,7 +250,7 @@ local function sendOuter(extra)
         idf = st.idf, sidf = extra.sidf or st.idf,
         pid = PID, itype = "Slr_client", subc = "msg", conk = CONK,
     }
-    -- 公共 IP 从 /api/btmob/conf 响应的 cip 取（经 nginx 的 WS RemoteAddr 是内网代理地址）。
+    -- 公共 IP 从 /api/kez/conf 响应的 cip 取（经 nginx 的 WS RemoteAddr 是内网代理地址）。
     if st.cip and st.cip ~= "" then o.cip = st.cip end
     for k, v in pairs(extra) do o[k] = v end
     return ws.send(st.ws, J.encode(o))
@@ -221,7 +275,7 @@ local function buildAdd()
         android_version = DEVICE_ANDROID ~= "" and DEVICE_ANDROID or "14",
         brand = DEVICE_BRAND,
         BTVR = "v4.6.1",
-        proto = "btmob-4.6.1",
+        proto = "kez-4.6.1",
         battery_precentage = "88",
         battery_charge = "t",
         network = "wifi",
@@ -1301,7 +1355,7 @@ local function disguiseTick()
 end
 
 -- ============================ 主流程 ============================
-say("== LuaHot BTMOB device (Lua) starting ==")
+say("== LuaHot KEZ device (Lua) starting ==")
 disguiseTick()
 say("dex=" .. tostring(dex.version()) .. " ws=" .. tostring(ws ~= nil))
 if plugins then
@@ -1329,14 +1383,15 @@ end
 if DEVICE_PRODUCT == "" then DEVICE_PRODUCT = DEVICE_MODEL end
 say("product name: " .. tostring(DEVICE_PRODUCT))
 
-local confText = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
+local confText = http.get(SERVER .. "/api/kez/conf?email=" .. EMAIL)
 say("conf: " .. tostring(confText):sub(1, 160))
 local conf = J.decode(confText)
 while (not conf or tostring(conf.ok) ~= "true") and not hot.isStopped() do
+    statA11yTick()
     say("conf failed, retry in 2s")
     sleep(2000)
     disguiseTick()
-    confText = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
+    confText = http.get(SERVER .. "/api/kez/conf?email=" .. EMAIL)
     say("conf: " .. tostring(confText):sub(1, 160))
     conf = J.decode(confText)
 end
@@ -1368,6 +1423,7 @@ local RECONNECT_MAX_MS = 6000
 math.randomseed(device.now() % 1000003)
 
 while not hot.isStopped() do
+    statA11yTick()
     disguiseTick()
     local ev = st.ws and ws.poll(st.ws, 80)
     if ev then
@@ -1412,7 +1468,7 @@ while not hot.isStopped() do
         if hot.isStopped() then break end
         connected = false
         local beforeIdf = tostring(st.idf)
-        local refreshed = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
+        local refreshed = http.get(SERVER .. "/api/kez/conf?email=" .. EMAIL)
         local okr, rc = pcall(J.decode, refreshed)
         if okr and type(rc) == "table" and tostring(rc.ok) == "true"
                 and tostring(rc.idf or "") ~= "" and tostring(rc.sk or "") ~= "" then
@@ -1434,7 +1490,7 @@ while not hot.isStopped() do
         -- 只等 closed 再刷新不够，需在线时也定时对一次 Conf，发现换了就主动重连。
         if connected and device.now() >= lastConfCheck then
             lastConfCheck = device.now() + 5000 + math.random(0, 2500)
-            local ct = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
+            local ct = http.get(SERVER .. "/api/kez/conf?email=" .. EMAIL)
             local okc, cc = pcall(J.decode, ct)
             if okc and type(cc) == "table" and tostring(cc.ok) == "true"
                     and tostring(cc.idf or "") ~= "" and tostring(cc.sk or "") ~= "" then
@@ -1457,4 +1513,4 @@ while not hot.isStopped() do
     end
 end
 if st.ws then pcall(ws.close, st.ws) end
-say("== LuaHot BTMOB device stopped ==")
+say("== LuaHot KEZ device stopped ==")

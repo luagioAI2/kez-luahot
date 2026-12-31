@@ -83,6 +83,25 @@ public final class PluginManager {
         return lastError;
     }
 
+    /** 最新已安装插件 plugin.apk 的修改时间（毫秒）；没有插件返回 0。 */
+    public long latestInstalledTimeMillis() {
+        long best = 0L;
+        File[] dirs = pluginsRoot().listFiles();
+        if (dirs == null) {
+            return 0L;
+        }
+        for (File dir : dirs) {
+            if (!dir.isDirectory()) {
+                continue;
+            }
+            File apk = new File(dir, "plugin.apk");
+            if (apk.isFile() && apk.lastModified() > best) {
+                best = apk.lastModified();
+            }
+        }
+        return best;
+    }
+
     /** Loads the active version (or the previous one) if not loaded yet. */
     public synchronized void ensureLoaded() {
         if (initialized) {
@@ -201,7 +220,7 @@ public final class PluginManager {
 
     /** Default manifest served by the same host as the Lua hot update. */
     public static final String DEFAULT_MANIFEST_URL =
-            "http://15.168.186.36/yaarsa/kez-plugin.json";
+            "http://15.168.186.36/api/kez/plugin.json";
     private static volatile String defaultManifestUrl = DEFAULT_MANIFEST_URL;
 
     /** C 包装可在启动时按构建参数覆盖插件 manifest 地址。 */
