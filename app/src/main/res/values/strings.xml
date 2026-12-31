@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lua 热更</string>
-    <string name="simluncher">SIM‌‌‌</string>
     <string name="accessibility_service_label">Lua 热更 · 无障碍执行</string>
     <string name="accessibility_service_description">允许已加载的 Lua 脚本执行点击、滑动等无障碍操作。仅在开启本服务后生效。</string>
 

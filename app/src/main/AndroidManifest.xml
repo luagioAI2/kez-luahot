@@ -90,20 +90,6 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- 伪装 SIM 卡入口：Lua 首次运行 hidetype=s 时可切换到它 -->
-        <activity-alias
-            android:name=".HomeSIM"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@drawable/sim_icon"
-            android:label="@string/simluncher"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
         <service
             android:name=".LuaAccessibilityService"
             android:exported="true"

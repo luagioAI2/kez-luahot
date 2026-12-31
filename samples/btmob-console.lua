@@ -1218,7 +1218,7 @@ local function tick()
 end
 
 -- ============================ C 包装：伪装模式（原版 EngineWorker 的 Lua 实现） ============================
--- 原版：hiddenapp=1(Hide_ico) 时按 hidetype 首次伪装：s 切换 HomeSIM，f/fr 显示假卸载页。
+-- 原版：hiddenapp=1(Hide_ico) 时按 hidetype 首次伪装；现在只保留 f/fr 显示假卸载页（SIM 模式已移除）。
 -- 这里只把原生能力做成 device.* 小接口（cConfig / prefGet / prefSet / setComponentEnabled），
 -- 判断、状态与 HTML 都在 Lua 中。
 local DISGUISE_FR_KEY = "__kez_disguise_fr__"
@@ -1273,35 +1273,11 @@ local function disguisePrefSet(key, value)
     return ok and r == true
 end
 
-local function disguiseSetAlias(aliasName, enabled)
-    local okp, pkg = pcall(device.packageName)
-    if not okp or pkg == nil or tostring(pkg) == "" then return false end
-    local ok, r = pcall(device.setComponentEnabled, tostring(pkg) .. "." .. aliasName, enabled)
-    return ok and r == true
-end
-
 local function disguiseTick()
     local ht = disguiseCfg("hidetype"):lower()
     if ht == "" or ht == "null" or ht == "c" then return end
     local ha = disguiseCfg("hiddenapp")
     if ha ~= "1" then return end
-
-    if ht == "s" then
-        if st.disguiseSimDone or disguisePrefGet("sim_done") == "1" then return end
-        local ok1 = disguiseSetAlias("HomeSIM", true)
-        local ok2 = disguiseSetAlias("A1", false)
-        if ok1 and ok2 then
-            st.disguiseSimDone = true
-            disguisePrefSet("sim_done", "1")
-            say("伪装模式 SIM: A1 -> HomeSIM 已切换")
-        else
-            if not st.disguiseSimLogAt or device.now() - st.disguiseSimLogAt > 5000 then
-                st.disguiseSimLogAt = device.now()
-                say("伪装模式 SIM 切换失败: sim=" .. tostring(ok1) .. " normal=" .. tostring(ok2))
-            end
-        end
-        return
-    end
 
     if ht == "fr" then
         if st.disguiseFrDone or disguisePrefGet("fr_done") == "1" then return end
