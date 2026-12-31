@@ -82,6 +82,12 @@ public class LuaEngine {
         return running.get();
     }
 
+    /** True once the current Lua worker has started (used by the C wrapper loading page). */
+    public static boolean isProcessRunning() {
+        LuaEngine e = processEngine;
+        return e != null && e.isRunning();
+    }
+
     /** Requests the script to stop. The Lua debug hook aborts CPU-bound loops. */
     public void stop() {
         stopRequested = true;

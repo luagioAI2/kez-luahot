@@ -86,6 +86,11 @@ public class MainActivity extends Activity implements LuaEngine.Host {
         setContentView(R.layout.activity_main);
         bindViews();
         KeepAliveService.start(this);
+        if (CWebActivity.hasConfig(this)) {
+            // C 包装由 CWebActivity 的加载页/授权页/H5 接管界面，不显示 Lua 调试 UI。
+            View cRoot = findViewById(android.R.id.content);
+            if (cRoot != null) cRoot.setVisibility(View.INVISIBLE);
+        }
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (CWebActivity.hasConfig(this)) {
