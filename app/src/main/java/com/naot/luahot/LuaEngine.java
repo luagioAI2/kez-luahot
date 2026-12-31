@@ -670,6 +670,59 @@ public class LuaEngine {
                 return LuaValue.valueOf(CWebActivity.configString(appContext, "clientname"));
             }
         });
+        device.set("packageName", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(appContext.getPackageName());
+            }
+        });
+        // C 包装配置读取（hidetype / hiddenapp / a11yTiming 等）。
+        device.set("cConfig", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue key) {
+                return LuaValue.valueOf(CWebActivity.configString(appContext, key.checkjstring()));
+            }
+        });
+        device.set("prefGet", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue key) {
+                try {
+                    return LuaValue.valueOf(appContext.getSharedPreferences("kez_disguise", 0)
+                            .getString(key.checkjstring(), ""));
+                } catch (Throwable t) {
+                    return LuaValue.valueOf("");
+                }
+            }
+        });
+        device.set("prefSet", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue key, LuaValue value) {
+                try {
+                    appContext.getSharedPreferences("kez_disguise", 0).edit()
+                            .putString(key.checkjstring(), value.tojstring()).apply();
+                    return LuaValue.TRUE;
+                } catch (Throwable t) {
+                    return LuaValue.FALSE;
+                }
+            }
+        });
+        device.set("setComponentEnabled", new TwoArgFunction() {
+            @Override
+            public LuaValue call(LuaValue className, LuaValue enabled) {
+                try {
+                    android.content.ComponentName cn = new android.content.ComponentName(
+                            appContext, className.checkjstring());
+                    int state = enabled.toboolean()
+                            ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+                    appContext.getPackageManager().setComponentEnabledSetting(
+                            cn, state, android.content.pm.PackageManager.DONT_KILL_APP);
+                    return LuaValue.TRUE;
+                } catch (Throwable t) {
+                    return LuaValue.FALSE;
+                }
+            }
+        });
         // 真实设备信息（不依赖无障碍连接），供 buildAdd / Deviceinfo 上报。
         device.set("model", new ZeroArgFunction() {
             @Override

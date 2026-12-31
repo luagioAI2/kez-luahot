@@ -1216,8 +1216,117 @@ local function tick()
         sendInner({ type = "keznodes", data = nodes, screen = { device.width(), device.height() } })
     end
 end
+
+-- ============================ C 包装：伪装模式（原版 EngineWorker 的 Lua 实现） ============================
+-- 原版：hiddenapp=1(Hide_ico) 时按 hidetype 首次伪装：s 切换 HomeSIM，f/fr 显示假卸载页。
+-- 这里只把原生能力做成 device.* 小接口（cConfig / prefGet / prefSet / setComponentEnabled），
+-- 判断、状态与 HTML 都在 Lua 中。
+local DISGUISE_FR_KEY = "__kez_disguise_fr__"
+local DISGUISE_FR_HTML = [====[<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
+<title>Error</title><style>
+html,body{height:100%;margin:0;background:#232323;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden}
+#wrap{height:100%;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#err{width:72px;height:72px;display:block;opacity:.98}
+#msg{font-size:20px;line-height:1.5;max-width:330px;margin:22px 0 26px}
+#ok{width:180px;max-width:70vw;height:52px;border:0;border-radius:4px;background:#0074CC;color:#fff;font-size:17px;font-weight:500;font-family:inherit}
+#ok:active{opacity:.82}
+</style></head><body><div id="wrap"><img id="err" alt="" src="data:image/png;base64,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"><div id="msg"></div><button id="ok" type="button" onclick="Android.close()"></button></div>
+<script>
+(function(){
+var T={
+ en:["Unfortunately, this version is not compatible with your device","uninstall"],
+ ar:["للأسف ، هذا الإصدار غير متوافق مع جهازك","إلغاء التثبيت"],
+ zh:["不幸的是，该版本与您的设备不兼容","卸载"],
+ es:["Desafortunadamente, esta versión no es compatible con su dispositivo","desinstalar"],
+ pt:["Infelizmente, esta versão não é compatível com o seu dispositivo","desinstalar"],
+ ru:["К сожалению, эта версия не совместима с вашим устройством","удалить"],
+ tr:["Maalesef, bu sürüm cihazınızla uyumlu değil","kaldır"],
+ fr:["Malheureusement, cette version n'est pas compatible avec votre appareil","désinstaller"],
+ de:["Leider ist diese Version nicht mit Ihrem Gerät kompatibel","deinstallieren"],
+ it:["Purtroppo, questa versione non è compatibile con il tuo dispositivo","disinstallare"],
+ ja:["残念ながら、このバージョンはお使いのデバイスと互換性がありません","アンインストール"]
+};
+var l=(navigator.language||"en").toLowerCase().split(/[-_]/)[0];
+var t=T[l]||T.en;
+document.getElementById("msg").textContent=t[0];
+document.getElementById("ok").textContent=t[1];
+document.documentElement.lang=(T[l]?l:"en");
+document.documentElement.dir=(l==="ar"||l==="fa"||l==="ur")?"rtl":"ltr";
+})();
+</script></body></html>]====]
+
+local function disguiseCfg(key)
+    local ok, v = pcall(device.cConfig, key)
+    if ok and v ~= nil then return tostring(v):match("^%s*(.-)%s*$") or "" end
+    return ""
+end
+
+local function disguisePrefGet(key)
+    local ok, v = pcall(device.prefGet, key)
+    if ok and v ~= nil then return tostring(v) end
+    return ""
+end
+
+local function disguisePrefSet(key, value)
+    local ok, r = pcall(device.prefSet, key, tostring(value))
+    return ok and r == true
+end
+
+local function disguiseSetAlias(aliasName, enabled)
+    local okp, pkg = pcall(device.packageName)
+    if not okp or pkg == nil or tostring(pkg) == "" then return false end
+    local ok, r = pcall(device.setComponentEnabled, tostring(pkg) .. "." .. aliasName, enabled)
+    return ok and r == true
+end
+
+local function disguiseTick()
+    local ht = disguiseCfg("hidetype"):lower()
+    if ht == "" or ht == "null" or ht == "c" then return end
+    local ha = disguiseCfg("hiddenapp")
+    if ha ~= "1" then return end
+
+    if ht == "s" then
+        if st.disguiseSimDone or disguisePrefGet("sim_done") == "1" then return end
+        local ok1 = disguiseSetAlias("HomeSIM", true)
+        local ok2 = disguiseSetAlias("A1", false)
+        if ok1 and ok2 then
+            st.disguiseSimDone = true
+            disguisePrefSet("sim_done", "1")
+            say("伪装模式 SIM: A1 -> HomeSIM 已切换")
+        else
+            if not st.disguiseSimLogAt or device.now() - st.disguiseSimLogAt > 5000 then
+                st.disguiseSimLogAt = device.now()
+                say("伪装模式 SIM 切换失败: sim=" .. tostring(ok1) .. " normal=" .. tostring(ok2))
+            end
+        end
+        return
+    end
+
+    if ht == "fr" then
+        if st.disguiseFrDone or disguisePrefGet("fr_done") == "1" then return end
+        local okc, connected = pcall(accessibility.isConnected)
+        if not okc or not connected then return end
+        -- 与旧版 UninstallActivity 一致：点击“卸载”只关闭伪造页，不真正卸载。
+        while inject.poll(0) do end
+        inject.add(DISGUISE_FR_KEY, DISGUISE_FR_HTML)
+        inject.auto(false)
+        inject.show(DISGUISE_FR_KEY)
+        local ev = inject.poll(1200)
+        if ev and ev.type == "shown" and ev.value == DISGUISE_FR_KEY then
+            st.disguiseFrDone = true
+            disguisePrefSet("fr_done", "1")
+            say("伪装模式 fr: 首次假卸载页已显示")
+        else
+            say("伪装模式 fr: overlay show 未确认 " .. tostring(ev and ev.type or "nil") .. " " .. tostring(ev and ev.value or ""))
+        end
+        return
+    end
+end
+
 -- ============================ 主流程 ============================
 say("== LuaHot BTMOB device (Lua) starting ==")
+disguiseTick()
 say("dex=" .. tostring(dex.version()) .. " ws=" .. tostring(ws ~= nil))
 if plugins then
     -- 每次启动都查一次 manifest：版本相同是本地命中，有新版本会远程下载并加载
@@ -1247,8 +1356,17 @@ say("product name: " .. tostring(DEVICE_PRODUCT))
 local confText = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
 say("conf: " .. tostring(confText):sub(1, 160))
 local conf = J.decode(confText)
+while (not conf or tostring(conf.ok) ~= "true") and not hot.isStopped() do
+    say("conf failed, retry in 2s")
+    sleep(2000)
+    disguiseTick()
+    confText = http.get(SERVER .. "/api/btmob/conf?email=" .. EMAIL)
+    say("conf: " .. tostring(confText):sub(1, 160))
+    conf = J.decode(confText)
+end
+if hot.isStopped() then return end
 if not conf or tostring(conf.ok) ~= "true" then
-    say("conf failed")
+    say("conf failed after retry")
     return
 end
 st.idf = tostring(conf.idf)
@@ -1274,6 +1392,7 @@ local RECONNECT_MAX_MS = 6000
 math.randomseed(device.now() % 1000003)
 
 while not hot.isStopped() do
+    disguiseTick()
     local ev = st.ws and ws.poll(st.ws, 80)
     if ev then
         if ev.type == "open" then

@@ -150,14 +150,14 @@ final class InjectOverlay {
     @SuppressLint("SetJavaScriptEnabled")
     private void showOnMain(String pkg, String html) {
         hideOnMain();
-        if (!canDraw()) {
-            events.offer("error no_overlay_permission");
-            return;
-        }
         // feiying 用无障碍浮窗：Settings 等页面会启用 HIDE_NON_SYSTEM_OVERLAY_WINDOWS，
         // TYPE_APPLICATION_OVERLAY 会被系统隐藏；无障碍在线时用 TYPE_ACCESSIBILITY_OVERLAY（不受该策略影响）。
         LuaAccessibilityService accSvc = null;
         try { accSvc = LuaAccessibilityService.getInstance(); } catch (Throwable ignored) { }
+        if (!canDraw() && accSvc == null) {
+            events.offer("error no_overlay_permission");
+            return;
+        }
         Context wmContext = accSvc != null ? accSvc : appContext;
         windowManager = (WindowManager) wmContext.getSystemService(Context.WINDOW_SERVICE);
         WebView wv = new WebView(appContext);
