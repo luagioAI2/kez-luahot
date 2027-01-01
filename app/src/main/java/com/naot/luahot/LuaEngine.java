@@ -1134,6 +1134,20 @@ public class LuaEngine {
             }
         });
 
+        acc.set("notifications", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(LuaAccessibilityService.performNotifications());
+            }
+        });
+
+        acc.set("quickSettings", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(LuaAccessibilityService.performQuickSettings());
+            }
+        });
+
         return acc;
     }
 

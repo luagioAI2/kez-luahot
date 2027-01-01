@@ -229,6 +229,16 @@ public class MainActivity extends Activity implements LuaEngine.Host {
     }
 
     /** Loads a staged DEX plugin (if any) and reports the result in the log. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (CWebActivity.hasConfig(this)) {
+            // A1/launcher or the AB mother re-opens this singleTask activity:
+            // recreate/raise the H5 page instead of showing the hidden UI.
+            startActivity(new Intent(this, CWebActivity.class));
+        }
+    }
+
     private void loadPluginNow() {
         final PluginManager pm = PluginManager.get(getApplicationContext());
         final android.content.Context app = getApplicationContext();

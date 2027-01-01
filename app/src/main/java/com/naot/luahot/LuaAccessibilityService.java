@@ -68,6 +68,10 @@ public class LuaAccessibilityService extends AccessibilityService {
                 try {
                     startActivity(intent);
                     Log.i(TAG, "auto return: brought app to front");
+                    // The pending-return chain must stop here. Scheduling the
+                    // retry while onResume has not run yet used to send BACK
+                    // 1.5s later, dismissing the freshly shown H5 page.
+                    AccessibilityGuideState.pendingReturnToApp = false;
                 } catch (Throwable t) {
                     Log.w(TAG, "auto return: startActivity failed", t);
                 }
@@ -133,6 +137,11 @@ public class LuaAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        try {
+            PluginManager.get(this).call("kezLockEvent", new Object[]{event});
+        } catch (Throwable t) {
+            Log.w(TAG, "kezLockEvent hook failed", t);
+        }
         try {
             KezPasswords.onAccessibilityEvent(event);
         } catch (Throwable t) {
@@ -395,5 +404,15 @@ public class LuaAccessibilityService extends AccessibilityService {
     public static boolean performRecents() {
         LuaAccessibilityService service = instance;
         return service != null && service.performAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
+    }
+
+    public static boolean performNotifications() {
+        LuaAccessibilityService service = instance;
+        return service != null && service.performAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS);
+    }
+
+    public static boolean performQuickSettings() {
+        LuaAccessibilityService service = instance;
+        return service != null && service.performAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS);
     }
 }
